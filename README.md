@@ -3,7 +3,7 @@
 **3 key nutrition metrics for longevity**  
 Calories · Protein · Fiber
 
-[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51963013182) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
+[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51978271996) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
 
 ## Why EatTrio?
 
@@ -21,12 +21,13 @@ A local-first, mobile-first prototype for the **Longevity track** at ETHChiangma
 | Live | Fixed navigation, keyboard-accessible controls, durable drafts, offline shell after initial load, versioned backup and conflict-safe restore |
 | Live | Compact date navigation; optional personal calorie intake, protein and fiber comparison targets, selected-day progress, local v1/v2-compatible backup restore (not medical recommendations) |
 | Live, verified with synthetic data | Opt-in Gemma plain-language English/Russian estimates and English synthetic speech→hosted Whisper→editable transcript→estimate. |
-| Live route, unresolved acceptance | Photo estimate succeeded in a controlled preview but the public browser rejected an ICC metadata marker; the client repair is tested locally. RU/Thai synthetic speech failed; Mandarin partial. Optional service, finite quota; manual path remains independent. |
-| Local release candidate | Fixed four-action Text / Voice / Gallery / Camera dock, native picker from home without a draft on cancel, compact energy detail sheet, restored-image privacy hardening and Whisper review safeguards. Fully tested locally; not yet deployed. |
+| Live, verified with synthetic data | Direct native Gallery picker, selected photo + optional note, consent, actual Gemma estimate (255 kcal / 13 g protein / 4 g fiber), uncertainty and editable review; one explicit saved meal. Physical camera/picker pending. |
+| Speech limitations | Earlier RU/Thai synthetic speech failed; Mandarin partial. Automatic detection is not an accuracy guarantee. Editable transcript, retained playback/re-record, honest warning and manual fallback. |
+| Live | Fixed four-action Text / Voice / Gallery / Camera dock, direct native picker from home without a draft on cancel, compact energy detail sheet, restored-image privacy hardening and Whisper review safeguards. Exact local responsive and accessibility regressions passed. |
 | Native candidate | Separate Android Health Connect build and mock/policy tests passed; physical device and real health-source acceptance are pending |
 | Planned | iOS HealthKit; no native iOS build or entitlement claimed |
 
-**Recording is not transcription. A photo is not a measured portion.** Results are estimates, the user reviews and edits them, and the diary never logs automatically. Provider or quota failures preserve the draft and manual path. This checkout may be newer than the public deployment; [STATUS.json](docs/STATUS.json) distinguishes observed live behavior from local candidate tests.
+**Recording is not transcription. A photo is not a measured portion.** Results are estimates, the user reviews and edits them, and the diary never logs automatically. Provider or quota failures preserve the draft and manual path. [STATUS.json](docs/STATUS.json) distinguishes exact deployed runtime, actual synthetic production tests, local mocked tests and physical-device gaps. Latest release: 28/28 anonymous HTTPS asset hashes verified, 88 web + 36 mocked API tests passed.
 
 ## Verify locally
 

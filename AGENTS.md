@@ -13,7 +13,7 @@ scope and observed evidence; validate current source yourself.
 - `src/capture.js`, `src/screens.js`, `src/app.js`: UI rendering, local media and serialized actions.
 - `src/voice.js`, `src/photo-ai.js`, `src/ai-capabilities.js`, `src/jpeg.js`: browser media consent and optional API boundary.
 - `src/pwa.js`, `scripts/build.mjs`: static shell readiness, deterministic build and service worker.
-- `api/`: server-only optional service-bound provider code; not part of the static assets. Current live vs local candidate evidence is explicit in `docs/STATUS.json`.
+- `api/`: server-only optional service-bound provider code; not part of the static assets. Current live vs local/physical evidence is explicit in `docs/STATUS.json`.
 - `tests/`: pure Node test modules and optional real-browser QA. `api/*.test.mjs` uses mocked providers.
 - Native Android lives on a separate candidate branch; it must not be confused with the web build.
 

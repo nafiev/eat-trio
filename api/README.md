@@ -13,24 +13,23 @@ explicitly consented upload; configuration does not guarantee availability.
   The direct Workers AI binding is pinned to `@cf/google/gemma-4-26b-a4b-it`,
   exact six-field schema, nullable approximate nutrients, item quantities and
   explicit uncertainty. The user must review, edit and explicitly confirm.
-  The candidate strips extraneous JPEG APP/COM metadata locally (including
+  The deployed client strips extraneous JPEG APP/COM metadata locally (including
   observed Chromium encoder ICC), including older outgoing draft assets. Before upload, selected local images
   are decoded and re-encoded again from pixels; this prevents passing arbitrary
   coding segment payloads from restored images. Independent strict server
   validation remains unchanged (bounded structure, not a complete JPEG decoder). Existing stored diary
   data is not rewritten. No full journal, other photo, history or expenditure
-  is sent. Photo route is configured but corrected production browser acceptance
-  remains outstanding; see `docs/STATUS.json`.
+  is sent. Corrected production browser photo-to-review and exactly one explicit local save were verified with one synthetic request; see `docs/STATUS.json`.
 - Speech: `POST /api/transcribe` canonical bounded mono 16kHz PCM WAV ≤45s.
   Active direct Workers AI model `@cf/openai/whisper-large-v3-turbo`, task
   transcribe, omitted language (automatic), VAD enabled, no prior-text conditioning.
   No translation, mandatory language picker, automatic retry or provider fallback.
-  Candidate production Worker is source-pinned to this route; new clients name the
+  Production Worker is source-pinned to this route; new clients name the
   exact consented provider in `X-EatTrio-Voice-Provider` and mismatches are rejected
   before audio read/reservation. Cached prior clients without the header remain
   compatible only with the same pinned Whisper route.
   A transcript is editable; a separate action is required before nutrition
-  estimation. The candidate returns optional sanitized provider-reported language
+  estimation. The deployed client supports optional sanitized provider-reported language
   and low-confidence warning from documented metadata (not a word-accuracy score),
   retains local temporary playback until use/discard/re-record, and never persists
   raw audio in diary storage. EN synthetic production speech-to-review passed;

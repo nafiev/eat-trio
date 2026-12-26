@@ -9,7 +9,7 @@ Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time servic
 | src/store.js | Atomic versioned IndexedDB snapshot, strict bounded data/image validation and additive backup conflict handling. |
 | src/capture.js | Bounded local file choice, JPEG normalization, editable photo/text/audio recording and portion review. |
 | src/voice.js / src/photo-ai.js / src/ai-capabilities.js | Transient MediaRecorder, local playback, canonical WAV conversion; explicit consent and validated optional text/photo/voice API, absent configuration fails closed. |
-| src/jpeg.js | Release-candidate client-side baseline JPEG metadata sanitation before storing new captures or sending an older normalized asset; strict gateway validation remains independent. |
+| src/jpeg.js | Deployed client-side baseline JPEG metadata sanitation before storing new captures or sending an older normalized asset; strict gateway validation remains independent. |
 | api/ | Optional server-only service-bound gateway, pinned provider, bounded uploads, atomic D1 quota, no raw logs or secret in client; separate from static assets. |
 | src/screens.js | Daily dashboard, history, rolling, expenditure, repeat, settings/install/restore. |
 | src/app.js | Serialized UI actions, draft acknowledgement, photo generation and stale revision handling. |
@@ -63,7 +63,7 @@ do not lower the subtotal by pretending to be a deficit.
   network operations; local diary records do not enter the service worker.
 - The browser recorder releases microphone tracks and uses a transient
   buffer/local playback; it does not persist raw audio in diary storage. The
-  candidate retains temporary audio until explicit use/discard/re-record so
+  client retains temporary audio until explicit use/discard/re-record so
   the user can compare it with the editable transcript.
   The optional transcription POST requires a distinct action and configured
   same-origin capability; no successful transcript is manufactured.
@@ -75,7 +75,7 @@ do not lower the subtotal by pretending to be a deficit.
   Free/no-payment condition and finite atomic quotas, validates input/output,
   and never logs raw content or credentials. Billing metadata was not independently
   accessible; the deployment is not an unlimited-free guarantee. Do not enable paid
-  fallback or a new route without verified policy. The candidate re-decodes/re-encodes selected outgoing photos from pixels and strips
+  fallback or a new route without verified policy. The deployed client re-decodes/re-encodes selected outgoing photos from pixels and strips
   nonessential ICC/APP/COM metadata; strict server validation is unchanged. This
   also prevents arbitrary coding-segment payloads in restored assets from being
   passed through unchanged. Existing locally saved bytes are untouched.
@@ -89,7 +89,7 @@ The text description and edited speech transcript share a pinned Gemma text
 endpoint; a photo plus optional note uses the pinned Gemma vision endpoint.
 The selected hosted speech model is Cloudflare Workers AI
 `@cf/openai/whisper-large-v3-turbo`, with automatic detection and no translation.
-The actual production Worker entry is pinned to Whisper in the candidate; each
+The actual production Worker entry is pinned to Whisper; each
 new client POST explicitly names its consented provider, and old cached clients
 are accepted only by the same pinned provider. Nova-3 is not the active route. The optional response metadata is sanitized,
 not a correctness score; the user reviews text and may re-record. Each request requires explicit action and informed consent, never sends
@@ -114,7 +114,7 @@ configured; the updated reader accepts v1 and v2. V1 import does not clear
 current targets; conflicting non-null goals block the entire restore.
 
 
-### Integrated priority-capture candidate
+### Integrated priority-capture release
 The Today-only fixed dock separates capture actions from bottom navigation.
 The native Gallery/Camera lists use persistent file inputs with a synchronous
 user-gesture picker invocation; cancel creates no draft or asset. Selection
@@ -125,4 +125,4 @@ or modal and uses measured safe-area/scroll padding. The compact Energy balance
 row and Calories entry open an accessible details sheet with the actual selected
 date, comparable total expenditure, provenance and known/unknown states. The
 user retains explicit edit/add and close/focus. No new journal schema, daily
-computation, account or automatic meal commit. See latest candidate evidence.
+computation, account or automatic meal commit. See latest release evidence.
