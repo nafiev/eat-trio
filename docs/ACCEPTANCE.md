@@ -46,3 +46,5 @@ offline 9/9 with all six icons decoded, and media/navigation regression
 including 15/15 fixed-nav cases and 5/5 brand routes. The actual PWA test
 reported zero failed request paths. Browser media provider results are still
 mocked, physical-device and live-provider acceptance are still pending.
+
+Hosted public standard-runner verification also passed for the exact [review source commit](https://github.com/nafiev/eat-trio/commit/8a9645e4acbec1c3d2aa2f0c2b4f35a5dcf027b9): [Actions run 51946352400](https://github.com/nafiev/eat-trio/actions/runs/51946352400), 60/60 web and 19/19 backend mocked tests, no syntax errors, exact shell/hash verification, no provider calls and zero retained CI artifacts.

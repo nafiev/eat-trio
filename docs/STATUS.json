@@ -86,6 +86,27 @@
       },
       "providerCalls": 0,
       "physicalDevice": false
+    },
+    "hostedWeb": {
+      "status": "passed",
+      "sourceRevision": "8a9645e4acbec1c3d2aa2f0c2b4f35a5dcf027b9",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51946352400",
+      "completedAtUtc": "2026-12-26T12:16:12Z",
+      "runner": "standard ubuntu-24.04 public repository",
+      "webTests": {
+        "passed": 60,
+        "total": 60
+      },
+      "backendMockTests": {
+        "passed": 19,
+        "total": 19
+      },
+      "syntaxFailures": 0,
+      "cachedAssets": 24,
+      "generatedFiles": 26,
+      "appShellVersion": "e0fb34075e9672207ba3",
+      "providerCalls": 0,
+      "artifacts": 0
     }
   },
   "features": [
