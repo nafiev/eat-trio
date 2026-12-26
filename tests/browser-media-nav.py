@@ -37,7 +37,7 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Analyze photo').click();page.locator('[data-draft-field="base.kcal"]').wait_for(timeout=15000)
  assert page.locator('[data-draft-field="base.kcal"]').input_value()=='220';assert page.locator('[data-draft-field="base.protein"]').input_value()=='';assert page.locator('[data-draft-field="provenance.kcal"]').input_value()=='estimate';assert page.locator('[data-draft-field="provenance.protein"]').input_value()=='unknown'
  assert page.get_by_text('AI estimate for pictured serving.',exact=False).count()==1
- page.screenshot(path=str(out/'photo-review-430.png'),full_page=True)
+ page.locator('.brand-lockup').evaluate('(img)=>img.decode()');page.screenshot(path=str(out/'photo-review-430.png'),full_page=True)
  page.get_by_role('button',name='Discard draft',exact=True).click()
  for width,height,scale in [(320,800,1),(390,844,1),(430,932,1),(844,390,1),(320,800,2)]:
   page.set_viewport_size({'width':width,'height':height});page.evaluate('(s)=>document.documentElement.style.fontSize=(16*s)+"px"',scale)
@@ -50,8 +50,14 @@ with sync_playwright() as p:
    last=page.locator(f'.page-{view} > :not(.bottom-nav)').last.bounding_box()
    assert last['y']+last['height']<=after['y']+1,(view,width,scale,last,after)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   brand=page.locator('.brand-home');logo=brand.locator('img');logo.evaluate('(img)=>img.decode()')
+   bb=brand.bounding_box();ib=logo.bounding_box();datebox=page.locator('.masthead-date').bounding_box()
+   assert bb['height']>=44 and ib['width']>0 and ib['height']>0
+   assert ib['x']>=0 and ib['x']+ib['width']<=width+1
+   assert ib['x']+ib['width']<=datebox['x']+1 or ib['y']+ib['height']<=datebox['y']+1 or datebox['y']+datebox['height']<=ib['y']+1
    qa.append({'viewport':[width,height],'scale':scale,'view':view,'nav_height':round(after['height']),'last_control_clearance':round(after['y']-last['y'])})
-   if width==390 and view=='settings':page.screenshot(path=str(out/'fixed-nav-settings-390.png'))
+   if width==390:
+    page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(out/f'brand-{view}-390.png'))
  page.set_viewport_size({'width':390,'height':844});page.evaluate('document.documentElement.style.fontSize="16px"')
  for view in ['home','history','settings']:
   page.locator(f'.bottom-nav [data-view="{view}"]').click();page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
@@ -63,6 +69,21 @@ with sync_playwright() as p:
  page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();assert page.get_by_text('Brand test draft',exact=True).count()==1
  page.locator('[data-action="resume"]').click();page.get_by_role('button',name='Resume draft',exact=True).click();assert page.locator('[data-draft-field="base.kcal"]').input_value()=='123'
  page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('.page-home').wait_for()
+ for name,kcal,protein,fiber in [('Demo oat bowl',500,30,10),('Demo rice bowl',450,22.5,7.5)]:
+  page.locator('[data-mode="text"]').click();page.locator('[data-draft-field="name"]').fill(name);page.locator('[data-draft-field="note"]').fill('Synthetic meal for demonstration')
+  page.get_by_role('button',name='Enter nutrition manually').click()
+  for k,v in [('kcal',kcal),('protein',protein),('fiber',fiber)]:page.locator(f'[data-draft-field="base.{k}"]').fill(str(v/1.5 if kcal==450 else v))
+  if kcal==450:
+   page.locator('[data-draft-field="portion.amount"]').fill('1.5')
+   page.locator('h1').click();page.wait_for_timeout(150)
+   assert '450' in page.locator('[data-capture-total="kcal"]').inner_text()
+   page.screenshot(path=str(out/'brand-review-390.png'),full_page=True)
+  page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for()
+ page.locator('[aria-label="Edit total expenditure"]').click();page.locator('#expenditure-form [name="kcal"]').fill('2000');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
+ assert '950' in page.locator('.balance-card').inner_text();assert '1,050' in page.locator('.balance-card').inner_text()
+ page.locator('.bottom-nav [data-view="history"]').click();page.locator('.meal-card').first.wait_for();page.locator('.meal-card').first.locator('[data-action="toggle-favorite"]').click();page.get_by_text('Unfavorite',exact=True).first.wait_for()
+ page.evaluate('scrollTo(0,0)');page.screenshot(path=str(out/'brand-history-populated-390.png'),full_page=True)
+ page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();page.screenshot(path=str(out/'brand-home-populated-390.png'));page.screenshot(path=str(out/'brand-home-populated-full-390.png'),full_page=True)
  assert len(captured)==2;assert not errors,errors
  (out/'media-nav-results.json').write_text(json.dumps({'status':'PASS','requests':captured,'navigation':qa,'page_errors':errors,'brand_navigation_cases':5,'draft_recovery':'PASS'},indent=2))
  print('Browser integration PASS: actual synthetic MediaRecorder / local playback / fail-closed static GET / WAV / nullable photo / fixed nav',len(qa),'cases')

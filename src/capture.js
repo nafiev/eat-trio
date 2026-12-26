@@ -118,7 +118,7 @@ export function renderCapture(ctx={}) {
   else if(view==='review') body=review(draft,state);
   else if(view==='draft-restore') body=restored(draft,state);
   else body=captureBody(draft,state,ctx.voiceState,ctx.photoState);
-  return `<section class="screen capture-screen" aria-label="${e(heading)}"><div class="row">${navBack()}<button type="button" class="eyebrow brand-home" data-action="today" aria-label="EatTrio — go to Today">EatTrio</button></div><h1>${e(heading)}</h1>${dayTime(draft,date)}
+  return `<section class="screen capture-screen" aria-label="${e(heading)}"><div class="row">${navBack()}<button type="button" class="eyebrow brand-home" data-action="today" aria-label="EatTrio — go to Today"><img class="brand-lockup" src="./icons/brand-lockup.svg" alt="" decoding="async"></button></div><h1>${e(heading)}</h1>${dayTime(draft,date)}
     ${safeString(notice)?`<p class="notice" role="status" data-capture-notice>${e(notice)}</p>`:''}${draft?`<p class="muted" role="status" data-draft-status>Draft saved on this device.</p>`:''}${safeString(notice).startsWith('Draft not saved')?action('Retry saving draft','retry-draft-save'):''}${body}</section>`;
 }
 

@@ -1,4 +1,4 @@
-# EatTrio
+<h1><img src="icons/brand-lockup.svg" alt="EatTrio" width="340"></h1>
 
 **3 key nutrition metrics for longevity**  
 Calories · Protein · Fiber
@@ -77,6 +77,7 @@ The solid paths are the working local core. The dashed paths are optional staged
 - [Reproduction and browser QA](docs/REPRODUCIBILITY.md)
 - [Organizer judging criteria and evidence map](docs/JUDGE-REVIEW.md)
 - [Agent and contributor guide](AGENTS.md)
+- [Approved brand assets and app icons](docs/BRAND.md)
 - [Third-party notices and licensing boundaries](THIRD_PARTY_NOTICES.md)
 
 The separate [Android candidate](https://github.com/nafiev/eat-trio/tree/candidate/android-health-connect-preflight) has a successful [compile, lint and APK verification run](https://github.com/nafiev/eat-trio/actions/runs/51940590974). It is not the live PWA or a released production Android app.

@@ -40,3 +40,9 @@ test('favorite removal is attached to independent template identity, whole-day e
   assert.match(render('repeat',s),/data-action="remove-favorite" data-id="fav:m2"/);
   assert.match(render('home',s),/Balance vs\. whole-day estimate/);
 });
+test('every normal header uses exact approved lockup in semantic Today button; install uses icon asset',()=>{
+ for(const view of ['home','history','settings','rolling','repeat','expenditure','install','backup']){
+  const h=render(view,state());assert.match(h,/button[^>]+data-action="today"[^>]+aria-label="EatTrio — go to Today"[^>]*><img[^>]+src="\.\/icons\/brand-lockup.svg"[^>]+alt=""/);
+ }
+ assert.match(render('install',state()),/src="\.\/icons\/icon.svg" alt=""/);
+});

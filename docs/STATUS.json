@@ -107,6 +107,25 @@
       "appShellVersion": "e0fb34075e9672207ba3",
       "providerCalls": 0,
       "artifacts": 0
+    },
+    "brandCandidate": {
+      "status": "passed",
+      "webUnitTests": {
+        "passed": 62,
+        "total": 62
+      },
+      "backendMockTests": {
+        "passed": 19,
+        "total": 19
+      },
+      "cachedAssets": 25,
+      "generatedFiles": 27,
+      "mediaNavCases": 15,
+      "brandNavCases": 5,
+      "offlineActualPwa": "passed",
+      "decodedManifestIcons": 6,
+      "providerCalls": 0,
+      "physicalDevice": false
     }
   },
   "features": [
@@ -288,5 +307,17 @@
     "No confirmed physical Health Connect",
     "No App Store/Play Store release",
     "No global novelty or adoption metric"
-  ]
+  ],
+  "brand": {
+    "identity": "W01 + L20",
+    "approved": true,
+    "lockupSha256": "5fadac363516793a8a58d7799c20ce023151e041978337284f9377930d6bf8db",
+    "markSvgSha256": "a0bf8771d5a4c83a845343abddaf7c3bb7d8ea33e8765b1139d1bd2301c3fec7",
+    "mark512PngSha256": "4f09bdbeb6d4ef4f401f3368ec76e5060da8181738ed9b3e6afd550ae2559671",
+    "assetDocumentation": "docs/BRAND.md",
+    "candidateAppShellVersion": "7259d0a868360be66b68",
+    "candidateServiceWorkerSha256": "80135636be29c2d850f0e42b474674409459a1b1d57e4c427724ee87a40b0a78",
+    "candidateLocalVerification": "passed",
+    "liveDeploymentVerification": "pending"
+  }
 }

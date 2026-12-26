@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <path fill="#7029B9" d="M0 0H512V512H0z"/>
-  <circle cx="256" cy="256" r="153" fill="none" stroke="#FFF4D7" stroke-width="9"/>
-  <circle cx="256" cy="176" r="40" fill="#FFD650"/>
-  <circle cx="190" cy="300" r="40" fill="#FFF4D7"/>
-  <circle cx="322" cy="300" r="40" fill="#FFF4D7"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" role="img" aria-label="EatTrio L20 maskable icon"><title>EatTrio L20 maskable</title><rect width="128" height="128" fill="#FFF4D7"/><g transform="translate(25.6 25.6) scale(.6)"><rect x="5" y="5" width="118" height="118" rx="27" fill="#54269F" /><path fill="#FFF4D7" d="M29 28H102L91 44H46V55H91L81 70H46V85H102L91 101H29Z"/></g></svg>

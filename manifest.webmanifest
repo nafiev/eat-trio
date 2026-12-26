@@ -2,7 +2,7 @@
   "id": "./",
   "name": "EatTrio",
   "short_name": "EatTrio",
-  "description": "A local-first diary for calories, protein and fiber.",
+  "description": "EatTrio — 3 key nutrition metrics for longevity: Calories · Protein · Fiber.",
   "lang": "en-US",
   "start_url": "./",
   "scope": "./",

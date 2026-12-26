@@ -48,3 +48,24 @@ reported zero failed request paths. Browser media provider results are still
 mocked, physical-device and live-provider acceptance are still pending.
 
 Hosted public standard-runner verification also passed for the exact [review source commit](https://github.com/nafiev/eat-trio/commit/8a9645e4acbec1c3d2aa2f0c2b4f35a5dcf027b9): [Actions run 51946352400](https://github.com/nafiev/eat-trio/actions/runs/51946352400), 60/60 web and 19/19 backend mocked tests, no syntax errors, exact shell/hash verification, no provider calls and zero retained CI artifacts.
+
+## Approved W01 + L20 identity integration — 26 December 2026
+
+Owner-approved exact original vector lockup and mark were copied, not
+redrawn. The derived maskable icons use the same geometry and colors and
+fit the central safe circle. Local SVG source inspection found no active
+script or external references. Header logo retained the existing accessible,
+draft-safe Today button on all screen types. The manifest description and
+local favicon match the approved identity; app ID and storage scope are
+unchanged.
+
+The final candidate shell is 7259d0a868360be66b68 (25 cached assets), SW
+SHA-256 80135636be29c2d850f0e42b474674409459a1b1d57e4c427724ee87a40b0a78.
+62 web unit tests and 19 mocked backend tests passed. Actual mobile-emulated
+Chromium verified 15 viewport/tab cases including landscape and 200% text,
+all five clickable-brand and draft recovery routes, and the populated
+synthetic demo. The exact final offline PWA test decoded all six manifest
+icons and the lockup after a fresh offline navigation, with zero failed or
+third-party requests and no JavaScript errors. No live provider, actual
+phone install or real Health Connect data is claimed. Live deployment
+readback is recorded separately in STATUS.json.

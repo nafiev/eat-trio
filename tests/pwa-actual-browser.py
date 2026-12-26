@@ -93,6 +93,7 @@ def main():
                     if expected:assert icon['w']==icon['h']==expected
                 cacheinfo=page.evaluate("""async()=>{const names=await caches.keys(),current=names.find(n=>n.includes('eattrio-shell:'));const c=await caches.open(current);return (await c.keys()).map(r=>r.url)}""")
                 assert len(cacheinfo)==len(manifest_assets)
+                assert any(u.endswith('/icons/brand-lockup.svg') for u in cacheinfo)
                 assert all(u.startswith(origin) and '?' not in u for u in cacheinfo)
                 page.evaluate("fetch('/api/synthetic-not-a-shell-asset').then(r=>r.status)")
                 untouched=page.evaluate("""async()=>{const n=(await caches.keys()).find(n=>n.includes('eattrio-shell:'));return (await (await caches.open(n)).keys()).map(r=>r.url)}""")
@@ -112,6 +113,7 @@ def main():
                 offline=new_page();nav=offline.goto(origin,wait_until='domcontentloaded')
                 assert nav.from_service_worker and nav.status==200
                 offline.locator('.page-home').wait_for()
+                assert offline.locator('.brand-lockup').evaluate('async img=>{await img.decode();return img.naturalWidth>0 && img.naturalHeight>0}')
                 wait_text(offline,'.hero-bottom','420')
                 wait_text(offline,'.draft-row','Offline draft')
                 assert offline.locator('.balance-figure strong').inner_text().replace('−','-')=='-180'

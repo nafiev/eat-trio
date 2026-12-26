@@ -41,3 +41,8 @@ test('bounded preparation uses decoded pixels and only emits a fresh JPEG',async
  assert.deepEqual(await prepareImage(img),{mime:'image/jpeg',data:'/9j/2Q=='});
  assert.deepEqual(draw,[bitmap,0,0,1280,960]);assert.ok(closed);assert.equal(encodes,1);
 });
+test('all capture headers use approved lockup without replacing Back control',()=>{
+ for(const view of ['photo-source','capture','review','draft-restore']){
+  const h=render(view);assert.match(h,/data-action="back-draft"/);assert.match(h,/button[^>]+data-action="today"[^>]+aria-label="EatTrio — go to Today"[^>]*><img[^>]+src="\.\/icons\/brand-lockup.svg"[^>]+alt=""/);
+ }
+});
