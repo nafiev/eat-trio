@@ -140,7 +140,7 @@ user retains explicit edit/add and close/focus. No new journal schema, daily
 computation, account or automatic meal commit. See latest release evidence.
 
 
-### Compact physical-feedback candidate (local until separately published)
+### Current compact Phase 1 release
 
 The Today capture dock and three main tabs share one continuous fixed surface.
 Manage bottom inset from measured dock/footer size and visual viewport; keep
@@ -168,13 +168,13 @@ old clients may need a normal close/reopen to receive that behavior.
 
 The quota ledger is globally shared and atomically reserved before each model
 attempt, including failed upstream attempts. The approved daily caps in the
-candidate are 20/30/30 for photo/text/voice, while lifetime 50/100/60 and 2,700
+current release are 20/30/30 for photo/text/voice, while lifetime 50/100/60 and 2,700
 audio seconds remain unchanged. A read-only capability snapshot exposes safe
 remaining counts and UTC reset, not personal data or a provider availability
 guarantee. No ledger reset or paid route.
 
 
-### Disabled-default Groq alternative
+### Explicit, separately consented Groq alternative
 
 Primary provider preference remains the proven Cloudflare routes. The optional
 server-side Groq adapter, with exact text/voice models and separately allowed
@@ -191,6 +191,8 @@ A separate additive persistent Groq ledger shares a 65-second gate across
 models, per-day/lifetime and reserved token/audio limits. Existing aggregate
 application caps also apply to each attempted model request, and failure is
 conservatively counted. When disabled, missing configuration, schema or key
-cannot send to Groq. No live Groq claim or new provider activation without
-qualification. Model/plan/permission evidence and secure operator steps are in
+cannot send to Groq. Current text and full Whisper voice routes passed one
+synthetic production request each and remain bounded; photo preview is disabled.
+Operator attestations and live results are separate from billing or physical
+recognition evidence. Model/plan/permission evidence and secure operator steps are in
 [api/GROQ-FALLBACK.md](../api/GROQ-FALLBACK.md).

@@ -3,7 +3,7 @@
 **3 key nutrition metrics for longevity**  
 Calories · Protein · Fiber
 
-[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51978271996) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
+[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51995462706) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
 
 ## Why EatTrio?
 
@@ -19,27 +19,28 @@ A local-first, mobile-first prototype for the **Longevity track** at ETHChiangma
 | Live | Actual in-app microphone recording and local playback on supported secure browsers; manual entry remains available |
 | Live | Recorded energy balance, manual total vs active expenditure, date/time and coverage, incomplete-day-aware 7/30-day summaries |
 | Live | Fixed navigation, keyboard-accessible controls, durable drafts, offline shell after initial load, versioned backup and conflict-safe restore |
-| Live | Compact date navigation; optional personal calorie intake, protein and fiber comparison targets, selected-day progress, local v1/v2-compatible backup restore (not medical recommendations) |
-| Live, verified with synthetic data | Opt-in Gemma plain-language English/Russian estimates and English synthetic speech→hosted Whisper→editable transcript→estimate. |
-| Live, verified with synthetic data | Direct native Gallery picker, selected photo + optional note, consent, actual Gemma estimate (255 kcal / 13 g protein / 4 g fiber), uncertainty and editable review; one explicit saved meal. Physical camera/picker pending. |
+| Live | Compact date navigation; editable example starter goals (2,000 kcal, 75 g protein, 25 g fiber), preserving explicit targets/opt-outs; current progress and versioned backup |
+| Live, verified on a compatible prior release | Opt-in Gemma English/Russian text estimates and English synthetic speech→Cloudflare Whisper→editable description→estimate. |
+| Live, verified on a compatible prior release | Direct Gallery picker, selected photo + optional note, consent, actual Gemma estimate (255 kcal / 13 g protein / 4 g fiber), uncertainty, edit and one explicit save; physical picker/camera pending. |
+| Live, separately qualified | Explicit Groq alternative: GPT-OSS-120B text and Whisper Large V3 audio returned correct synthetic results from the current deployed gateway. No Groq photo route or auto-send. |
 | Speech limitations | Earlier RU/Thai synthetic speech failed; Mandarin partial. Automatic detection is not an accuracy guarantee. Editable transcript, retained playback/re-record, honest warning and manual fallback. |
 | Live | Fixed four-action Text / Voice / Gallery / Camera dock, direct native picker from home without a draft on cancel, compact energy detail sheet, restored-image privacy hardening and Whisper review safeguards. Exact local responsive and accessibility regressions passed. |
 | Next version · Android Health Connect | Separate candidate compiled and mock/policy tests passed; native distribution and physical Health Connect/real-source acceptance remain pending |
 | Next platform version · iOS Apple Health / HealthKit | Planned after Android acceptance; no native iOS build, signing, entitlement or physical integration claimed |
 
-**Recording is not transcription. A photo is not a measured portion.** Results are estimates, the user reviews and edits them, and the diary never logs automatically. Provider or quota failures preserve the draft and manual path. [STATUS.json](docs/STATUS.json) distinguishes exact deployed runtime, actual synthetic production tests, local mocked tests and physical-device gaps. Latest release: 28/28 anonymous HTTPS asset hashes verified, 88 web + 36 mocked API tests passed.
+**Recording is not transcription. A photo is not a measured portion.** Results are estimates, the user reviews and edits them, and the diary never logs automatically. Provider or quota failures preserve the draft and manual path. [STATUS.json](docs/STATUS.json) distinguishes exact deployed runtime, actual synthetic production tests, local mocked tests and physical-device gaps. Latest release: **32/32 anonymous HTTPS asset hashes verified; 118 web + 50 mocked API tests and 19/19 integrated gates passed.** Actual fresh mobile-emulated Chromium verified the new shell, two synthetic saves, exact arithmetic, compact Settings and cold offline restart.
 
-### Physical-feedback candidate (private local work; not deployed yet)
+### Current Phase 1 release · 27 December 2026
 
-A real phone initially served the previous cached app shell while another EatTrio window kept the waiting update from activating. The next candidate addresses this with an explicit, verified single-window update action, keeps all unfinished drafts reachable, and makes voice transcription populate the same editable meal description immediately. First use of each optional AI purpose offers a short inline opt-in for that exact provider/data scope; permission can be revoked from Settings, and a later upload still requires an explicit tap. The client rechecks permission before dispatch. Actionable diagnostics distinguish input rejection, connection, the application's free allowance and provider capacity.
+Owner feedback informed the now-live compact review, fixed unified capture/navigation dock, single-screen Settings menu and continuous Lemon primary action styling. Review edits **consumed totals** directly while preserving portion reference arithmetic, unknown versus zero, evidence source, and one explicit save. An update control verifies the waiting shell and preserves drafts; older cached clients may need to close every EatTrio tab/window and reopen once. **Do not clear site data.**
 
-Fresh, never-configured local profiles receive editable illustrative adult starting values of 2,000 kcal, 75 g protein and 25 g fiber; these are not personal targets or a medical recommendation. Explicit prior settings, including cleared values, remain unchanged. See [WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet).
+New never-configured profiles have editable illustrative starter values of 2,000 kcal, 75 g protein and 25 g fiber, not personalized targets or dietary advice. Previously saved choices/opt-outs remain intact ([WHO healthy diet guidance](https://www.who.int/news-room/fact-sheets/detail/healthy-diet)).
 
-The owner-approved compact candidate uses a continuous dark capture/navigation dock, a single-screen Settings menu with five focused subpages, and persistent Lemon actions for recording, estimating and saving. Review edits the three **consumed totals** directly while maintaining reference nutrition, exact portion arithmetic, unknown/zero distinction, source provenance and explicit one-time save. Secondary details remain available without placing them ahead of the primary task.
+Each optional provider/purpose has inline opt-in, separately revocable in Settings. Upload still requires an explicit deliberate action; a transcript enters the same editable description and never auto-analyzes. Manual entry remains independent of AI.
 
-The candidate expands the global daily application allowance to 20 photo, 30 description and 30 voice attempts while retaining the lifetime limits (50/100/60 and 2,700 audio seconds), the existing consumed ledger, and the shared Workers Free allocation. The manual diary remains usable when the allowance is exhausted. No unlimited capacity is promised.
+The shared app-wide allowance is 20 photo, 30 description and 30 voice attempts per UTC day; lifetime 50/100/60 and 2,700 audio seconds are unchanged. Counters persist across deploys. No unlimited capacity or paid fallback. The app shows remaining allowance and reset time.
 
-An independent Groq alternative is staged but **disabled by default and not live-tested**. Only a typed primary provider capacity/unavailable response, verified exact fallback capability, remaining app-wide quota and a separate deliberate Groq-specific consent/action can use it. Text GPT-OSS 120B and full Whisper Large V3 are the intended production-catalog routes; photo Qwen 3.8 is **preview only**, with separate eligibility and approval. No dedicated secret, current project Free/ZDR or live Groq inference is claimed. No paid, silent or automatic resend. See [operator preflight](api/GROQ-FALLBACK.md). Final local candidate verification: 118 web + 50 mocked backend tests and 19/19 integrated suite gates, including 195 CTA states, exact browser/gateway/concurrent SQLite fallback proofs. No genuine new provider requests or physical hardware claims. Current public behavior remains the verified release above until this new candidate is separately approved and published.
+Cloudflare Gemma and Whisper remain primary. A separately consented Groq text/audio alternative is now qualified with one real synthetic test per route: GPT-OSS-120B (5.297 s, 235 kcal / 12.5 g protein / 3 g fiber for two boiled eggs and a 150 g apple) and Whisper Large V3 (11.277 s for 3.635 s English synthetic audio; exact words and language returned). A fresh alternative is offered only for typed primary provider capacity/unavailability, never to evade the app cap, invalid input or ambiguous failures. A separate shared persistent quota/cooldown and explicit new Groq consent/action apply. Qwen image preview is **disabled**. Private keys remain server-side; Free/no-payment/ZDR are operator-attested and not an independent billing audit. No real personal input or extra model calls used for this release. See [operator preflight](api/GROQ-FALLBACK.md) and [acceptance](docs/ACCEPTANCE.md).
 
 ## Verify locally
 
@@ -78,6 +79,8 @@ flowchart LR
   S["Static service worker"] --> A["Verified application shell only"]
   C -. "Optional explicit consent" .-> G["Same-origin AI gateway"]
   G -. "Pinned model + finite quota" .-> P["Gemma / hosted Whisper"]
+  G -. "Separate consent + quota" .-> R["Groq text/audio alternative"]
+  R -. "Editable estimate / transcript only" .-> C
   P -. "Editable estimate / transcript only" .-> C
 ```
 

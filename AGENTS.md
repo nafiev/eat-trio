@@ -57,8 +57,8 @@ at a user's existing diary profile.
    Daily counters reset lazily at UTC midnight; existing lifetime counters never
    reset on deployment. The app update must preserve user records, await an idle
    single-window explicit action and verify the exact waiting cache.
-   The staged Groq alternative must remain disabled until operator Free/no-payment,
-   exact dedicated model/key allowlist and ZDR are verified; an explicit
+   The live, bounded Groq text/audio alternative must be disabled if operator Free/no-payment,
+   exact dedicated model/key allowlist or ZDR cannot be verified; an explicit
    provider-specific action and independent atomic gate are mandatory. Never
    use it to bypass existing application caps or send data automatically.
 10. Responsive one-hand logging, keyboard focus, fixed main nav/dock and draft-safe

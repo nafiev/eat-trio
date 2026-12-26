@@ -91,12 +91,12 @@ Official documentation:
 - https://developers.cloudflare.com/workers-ai/platform/data-usage/
 
 
-## Staged next candidate (not currently public)
+## Current Phase 1 production gateway
 
-The next candidate adds a read-only, same-origin capability quota snapshot: exact per-purpose UTC daily/lifetime remaining and recording seconds, no reservation or payload data on GET. The snapshot distinguishes application cap, lifetime pilot cap, invalid input, provider capacity and local network/timeout. POST still atomically reserves every model attempt; the candidate daily caps are 20 photo / 30 text / 30 voice, with original lifetime and audio-duration maxima and every consumed counter untouched.
+The current release adds a read-only, same-origin capability quota snapshot: exact per-purpose UTC daily/lifetime remaining and recording seconds, no reservation or payload data on GET. The snapshot distinguishes application cap, lifetime pilot cap, invalid input, provider capacity and local network/timeout. POST still atomically reserves every model attempt; the current daily caps are 20 photo / 30 text / 30 voice, with original lifetime and audio-duration maxima and every consumed counter untouched.
 
 Client first-use permission is separate for photo + optional note, text description, and recording, bound to provider and disclosure version, stored only in the current browser, not in diary backups. An explicit Analyze/Transcribe action is still required every time; selecting a file or recording it never uploads. Revocation rechecks at dispatch and aborts matching outstanding work where possible; an already-sent request cannot be recalled. Voice transcription fills the same editable local description once and does not automatically send it for nutrition estimation. Provider raw error strings and user content are never emitted in diagnostics.
 
-## Optional explicitly consented Groq alternative (staged)
+## Optional explicitly consented Groq alternative (text and voice live)
 
-See [GROQ-FALLBACK.md](GROQ-FALLBACK.md) for the disabled-by-default operator gates, additive schema and bounded verification. Primary routes are unchanged; no runtime availability is claimed.
+See [GROQ-FALLBACK.md](GROQ-FALLBACK.md) for the operator gates, additive schema and bounded verification. Primary routes are unchanged. Actual pinned text and voice endpoints each passed one synthetic production call after the additive migration, with every previous aggregate counter preserved. Photo preview remains disabled.
