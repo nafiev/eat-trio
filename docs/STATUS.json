@@ -745,27 +745,29 @@
     },
     {
       "id": "groq-text-alternative",
-      "state": "live-api-synthetic-qualified",
+      "state": "live-verified",
       "evidence": "One actual pinned 120B production HTTP200, plausible itemized nutrition. Actual local mocked browser explicit consent and quota gates. No automatic resend.",
       "files": [
         "api/groq-fallback.mjs",
         "src/ai-capabilities.js",
         "api/GROQ-FALLBACK.md"
-      ]
+      ],
+      "verificationScope": "actual direct production API synthetic; local-browser consent/control mocks, not physical or full actual browser alternate"
     },
     {
       "id": "groq-audio-alternative",
-      "state": "live-api-synthetic-qualified",
+      "state": "live-verified",
       "evidence": "One actual full Whisper V3 production HTTP200, exact 3.635s synthetic EN transcript and language. No multilingual or physical-mic accuracy claim.",
       "files": [
         "api/groq-fallback.mjs",
         "src/voice.js",
         "api/GROQ-FALLBACK.md"
-      ]
+      ],
+      "verificationScope": "actual direct production API synthetic; local-browser consent/control mocks, not physical or full actual browser alternate"
     },
     {
       "id": "groq-photo-preview",
-      "state": "disabled",
+      "state": "staged-not-enabled",
       "evidence": "No live qualification or authorization of Qwen preview model; primary Gemma remains active.",
       "files": [
         "api/groq-fallback.mjs",
