@@ -12,30 +12,30 @@
   "publicDemo": {
     "url": "https://eat-trio.pages.dev/",
     "type": "static-pwa",
-    "sourceRevision": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
-    "appShellVersion": "7259d0a868360be66b68",
-    "serviceWorkerSha256": "80135636be29c2d850f0e42b474674409459a1b1d57e4c427724ee87a40b0a78",
-    "deploymentId": "0764c3af-0ae9-4965-bafc-7b550e02aeaa",
-    "verifiedAtUtc": "2026-12-26T13:28:23Z",
+    "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+    "appShellVersion": "7557d9437f28b0077c92",
+    "serviceWorkerSha256": "801363f6fcec1a65a8baa7396cac4885185dde63f80753f847dad012023a3af2",
+    "deploymentId": "79bad45e-b21b-43ff-8355-967a477e33b2",
+    "verifiedAtUtc": "2026-12-26T14:07:09Z",
     "anonymousExactAssets": {
-      "matched": 26,
-      "total": 26,
-      "bytes": 619436
+      "matched": 27,
+      "total": 27,
+      "bytes": 631767
     },
     "functionsEnabled": false,
-    "rollbackDeploymentId": "97c49627-9356-46be-bac8-ab67a33bf726"
+    "rollbackDeploymentId": "0764c3af-0ae9-4965-bafc-7b550e02aeaa"
   },
   "verification": {
     "command": "npm run verify",
-    "sourceBaseline": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
+    "sourceBaseline": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
     "localWebUnitTests": {
-      "passed": 62,
-      "total": 62,
+      "passed": 72,
+      "total": 72,
       "type": "synthetic"
     },
     "localBackendUnitTests": {
-      "passed": 19,
-      "total": 19,
+      "passed": 24,
+      "total": 24,
       "type": "mocked and synthetic, no inference"
     },
     "browserMediaNav": {
@@ -50,22 +50,23 @@
       "status": "passed",
       "environment": "exact static build, local HTTP server stopped",
       "uncachedNetworkFailureConfirmed": true,
-      "localDraftRecovery": true
+      "localDraftRecovery": true,
+      "appShellVersion": "7557d9437f28b0077c92"
     },
     "anonymousLiveBrowser": {
-      "status": "partial",
+      "status": "passed",
+      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+      "environment": "actual Chromium mobile viewport 390px on public HTTPS",
       "passed": [
-        "HTTPS with trusted certificate",
-        "fixed navigation",
-        "brand return",
-        "synthetic microphone record and playback",
-        "provider-unavailable capability GET without media POST",
-        "equal photo chooser controls"
+        "previous/next date navigation",
+        "no Your day heading",
+        "optional target entry and reload persistence",
+        "unconfigured AI capability fails closed with no POST and draft preserved",
+        "no overflow or JavaScript errors"
       ],
       "notProven": [
-        "physical microphone",
-        "physical file picker",
-        "live proxy-emulated navigator offline status"
+        "physical device microphone and picker",
+        "live inference"
       ]
     },
     "acceptanceDocument": "docs/ACCEPTANCE.md",
@@ -89,22 +90,21 @@
     },
     "hostedWeb": {
       "status": "passed",
-      "sourceRevision": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
-      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51954109898",
-      "completedAtUtc": "2026-12-26T13:25:37Z",
+      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51958154391",
       "runner": "standard ubuntu-24.04 public repository",
       "webTests": {
-        "passed": 62,
-        "total": 62
+        "passed": 72,
+        "total": 72
       },
       "backendMockTests": {
-        "passed": 19,
-        "total": 19
+        "passed": 24,
+        "total": 24
       },
       "syntaxFailures": 0,
-      "cachedAssets": 25,
-      "generatedFiles": 27,
-      "appShellVersion": "7259d0a868360be66b68",
+      "cachedAssets": 26,
+      "generatedFiles": 28,
+      "appShellVersion": "7557d9437f28b0077c92",
       "providerCalls": 0,
       "artifacts": 0
     },
@@ -156,7 +156,7 @@
       "physicalDevice": false
     },
     "targetsCandidate": {
-      "status": "passed-local",
+      "status": "passed-live-static",
       "appShellVersion": "7557d9437f28b0077c92",
       "webUnitTests": {
         "passed": 72,
@@ -169,6 +169,43 @@
       "selectedHistoricalDate": true,
       "providerCalls": 0,
       "physicalDevice": false
+    },
+    "priorHostedWeb": {
+      "status": "passed",
+      "sourceRevision": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51954109898",
+      "completedAtUtc": "2026-12-26T13:25:37Z",
+      "runner": "standard ubuntu-24.04 public repository",
+      "webTests": {
+        "passed": 62,
+        "total": 62
+      },
+      "backendMockTests": {
+        "passed": 19,
+        "total": 19
+      },
+      "syntaxFailures": 0,
+      "cachedAssets": 25,
+      "generatedFiles": 27,
+      "appShellVersion": "7259d0a868360be66b68",
+      "providerCalls": 0,
+      "artifacts": 0
+    },
+    "priorAnonymousLiveBrowser": {
+      "status": "partial",
+      "passed": [
+        "HTTPS with trusted certificate",
+        "fixed navigation",
+        "brand return",
+        "synthetic microphone record and playback",
+        "provider-unavailable capability GET without media POST",
+        "equal photo chooser controls"
+      ],
+      "notProven": [
+        "physical microphone",
+        "physical file picker",
+        "live proxy-emulated navigator offline status"
+      ]
     }
   },
   "features": [
@@ -321,7 +358,7 @@
     },
     {
       "id": "compact-selected-date",
-      "state": "staged-not-enabled",
+      "state": "live-browser-verified",
       "evidence": "2 actual Chromium mobile-width historical leap-day scenarios; selected date intake, expenditure, edit, completion, delete; Today unaffected",
       "files": [
         "src/screens.js",
@@ -333,7 +370,7 @@
     },
     {
       "id": "personal-nutrition-targets",
-      "state": "staged-not-enabled",
+      "state": "live-browser-verified",
       "evidence": "optional editable calorie intake, protein and fiber targets; local sibling key persistence; actual 320/390 browser reload, v2 backup round-trip, old v1 import and conflict protection; no invented defaults",
       "files": [
         "src/targets.js",

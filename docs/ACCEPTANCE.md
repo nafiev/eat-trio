@@ -124,3 +124,21 @@ selected date; total expenditure and energy balance remain separate.
 125% neutral display, unknown historical intake, v2 backup bytes/clear/restore,
 v1 backwards-compatible import and atomic conflict block verified.
 Candidate shell `7557d9437f28b0077c92`, 26 cached assets. No inference calls.
+
+
+## Actual static public release — 26 December 2026, 21:07 ICT
+[Source](https://github.com/nafiev/eat-trio/commit/847b5a3c8621e955b2cfbae2de8f44ade4a499c3)
+and [actual hosted CI](https://github.com/nafiev/eat-trio/actions/runs/51958154391):
+72/72 web and 24/24 mocked backend tests, exact 76/76 source blobs.
+Current static Cloudflare Pages production deployment
+`79bad45e-b21b-43ff-8355-967a477e33b2` serves [EatTrio](https://eat-trio.pages.dev/).
+Exact manifest and independent anonymous SHA-256 27/27 assets, 631,767 bytes,
+strict CSP retained. Prior W01 + L20 deployment retained for rollback.
+Actual 390px live HTTPS Chromium: selected-date previous/next, no redundant
+heading, target entry/reload, correct static capability failure (no media POST
+or draft loss), no horizontal overflow or JS errors. Integrated local browser
+regression repeated date operations, media UI with mock responses, 15 responsive
+navigation cases, current-target backup/restore, and real cold offline PWA
+after server stop with 26 verified shell assets, six icons, no failed requests.
+Static live server performs no AI inference. Actual free-policy and model
+response verification still gate enabling the provider routes.
