@@ -11,7 +11,7 @@ const ctx={state:{drafts:[draft],assets:[{id:'a',mime:'image/jpeg',data:'/9j/2Q=
 const render=(view,d=draft,asset=ctx.state.assets[0])=>renderCapture({...ctx,view,state:{drafts:[d],assets:[asset]}});
 test('chooser separates camera and gallery and bounds file types',()=>{const h=render('photo-source');assert.match(h,/id="camera-file"[^>]*capture="environment"/);assert.match(h,/id="photo-file"/);assert.match(h,/image\/jpeg,image\/png,image\/webp/);assert.doesNotMatch(h,/accept="image\/\*"/);});
 test('draft is escaped, safe local asset shown, unsupported assets suppressed',()=>{const h=render('capture');assert.match(h,/data:image\/jpeg;base64,/);assert.match(h,/&lt;img src=x&gt;/);assert.match(h,/data-action="to-review"/);assert.doesNotMatch(render('capture',draft,{id:'a',mime:'image/svg+xml',data:'PHN2Zz4='}),/data:image/);});
-test('voice recording is explicit with editable manual fallback',()=>{const h=renderCapture({...ctx,view:'capture',voiceState:{status:'idle',supported:true,online:true},state:{drafts:[{...draft,mode:'voice'}],assets:[]}});assert.match(h,/Record audio/);assert.match(h,/Whisper large-v3-turbo/);assert.match(h,/data-draft-field="note"/);assert.doesNotMatch(h,/keyboard microphone/);});
+test('voice recording is explicit with editable manual fallback',()=>{const h=renderCapture({...ctx,view:'capture',voiceState:{status:'idle',supported:true,online:true},state:{drafts:[{...draft,mode:'voice'}],assets:[]}});assert.match(h,/Record audio/);assert.doesNotMatch(h,/Whisper/);const recorded=renderCapture({...ctx,view:'capture',consents:{voice:false},voiceState:{status:'recorded',supported:true,online:true},state:{drafts:[{...draft,mode:'voice'}],assets:[]}});assert.match(recorded,/Whisper/);assert.match(recorded,/data-action="enable-voice-send"/);assert.match(h,/data-draft-field="note"/);assert.doesNotMatch(h,/keyboard microphone/);});
 test('review separates known zero from unknown and has one commit path',()=>{const h=render('review');assert.match(h,/180/);assert.match(h,/value="0"/);assert.match(h,/Unknown/);assert.match(h,/data-draft-field="portion.baseAmount"/);assert.match(h,/data-draft-field="provenance.kcal"/);assert.equal((h.match(/data-action="save-meal"/g)||[]).length,1);});
 test('recovery remains not logged and provides deliberate resume/discard',()=>{const h=render('draft-restore');assert.match(h,/Not logged/);assert.match(h,/data-action="resume"/);assert.match(h,/data-action="discard-draft"/);assert.doesNotMatch(h,/data-action="save-meal"/);});
 test('reads each supported magic and dimensions, rejects type mismatch and pixels before decode',()=>{
@@ -49,7 +49,7 @@ test('all capture headers use approved lockup without replacing Back control',()
 test('text and voice capture both offer the same separate consent-aware estimation action and manual fallback without mandatory name or numbers',()=>{
  for(const mode of ['text','voice']){
   const h=renderCapture({...ctx,view:'capture',state:{drafts:[{...draft,mode,name:'',note:'two eggs and an apple',assetId:null}],assets:[]},voiceState:{supported:true}});
-  assert.match(h,/data-action="analyze-text"/);
+  assert.match(h,/data-action="enable-analyze-text"/);assert.match(h,/Enable &amp; estimate/);
   assert.match(h,/Gemma/);
   assert.match(h,/data-action="to-review"/);
   assert.doesNotMatch(h,/No automatic nutrition estimate is available/);
@@ -64,5 +64,5 @@ test('review makes AI reference portion and assumptions visible without a false 
 
 test('voice transcript review offers local playback, record again, automatic reported language and no mandatory language picker',()=>{
  const h=renderCapture({...ctx,view:'capture',voiceState:{status:'review',supported:true,online:true,transcript:'Два яйца',detection:{language:'ru',needsReview:true},message:'Recognition may be inaccurate.',audioUrl:'blob:synthetic'},state:{drafts:[{...draft,mode:'voice'}],assets:[]}});
- assert.match(h,/Detected language: Russian/);assert.match(h,/Play recorded audio locally/);assert.match(h,/Record again/);assert.match(h,/Add transcript to description/);assert.match(h,/Recognition may be inaccurate/);assert.doesNotMatch(h,/<select/);
+ assert.match(h,/Detected language: Russian/);assert.match(h,/Play recorded audio locally/);assert.match(h,/Record again/);assert.match(h,/Add transcript/);assert.match(h,/Replace description/);assert.match(h,/Recognition may be inaccurate/);assert.doesNotMatch(h,/<select/);
 });

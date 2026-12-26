@@ -5,7 +5,7 @@
 export const MAX_SECONDS=45, MAX_WAV_BYTES=44+16000*2*MAX_SECONDS;
 const ENDPOINT='https://api.deepgram.com/v1/listen?model=nova-3&language=multi&smart_format=true&mip_opt_out=true&redact_usage=true';
 export class VoiceError extends Error{
- constructor(message,status=503){super(message);this.status=status;}
+ constructor(message,status=503,code=null,resetAtUtc=null){super(message);this.status=status;this.code=code;this.resetAtUtc=resetAtUtc;}
 }
 function invalid(){throw new VoiceError('Unsupported recording format. Please record again or type your meal.',400);}
 export function wavDuration(buffer){
@@ -39,24 +39,24 @@ export function voiceProvider(env){
 }
 export function voiceConfigured(env){return voiceProvider(env)!==null;}
 function verifyEnvelope(json){
- let raw;try{raw=JSON.stringify(json);}catch{throw new VoiceError('Transcription could not be verified.',503);}
- if(typeof raw!=='string'||new TextEncoder().encode(raw).length>200000)throw new VoiceError('Transcription could not be verified.',503);
+ let raw;try{raw=JSON.stringify(json);}catch{throw new VoiceError('Transcription could not be verified.',503,'AI_PROVIDER_INVALID');}
+ if(typeof raw!=='string'||new TextEncoder().encode(raw).length>200000)throw new VoiceError('Transcription could not be verified.',503,'AI_PROVIDER_INVALID');
 }
 function cleanText(text){
- if(typeof text!=='string'||text.length>2000)throw new VoiceError('Transcription could not be verified. Please type your meal.',503);
+ if(typeof text!=='string'||text.length>2000)throw new VoiceError('Transcription could not be verified. Please type your meal.',503,'AI_PROVIDER_INVALID');
  const clean=text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').trim();
- if(!clean)throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
+ if(!clean)throw new VoiceError('No speech was recognized. Record again or type your meal.',422,'AI_NO_SPEECH');
  return {text:clean};
 }
 function cleanTranscript(json){
  verifyEnvelope(json);return cleanText(json?.results?.channels?.[0]?.alternatives?.[0]?.transcript);
 }
-function cleanWhisper(json){
+export function cleanWhisper(json){
  verifyEnvelope(json);
  // The model can indicate that all detected segments contain no speech.
  // Never return such text as a successful transcription.
  const segments=json?.segments;
- if(Array.isArray(segments)&&segments.length>0&&segments.every(x=>typeof x?.no_speech_prob==='number'&&Number.isFinite(x.no_speech_prob)&&x.no_speech_prob>0.6))throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
+ if(Array.isArray(segments)&&segments.length>0&&segments.every(x=>typeof x?.no_speech_prob==='number'&&Number.isFinite(x.no_speech_prob)&&x.no_speech_prob>0.6))throw new VoiceError('No speech was recognized. Record again or type your meal.',422,'AI_NO_SPEECH');
  const result=cleanText(json?.text),info=json?.transcription_info;
  // The schema exposes language and language_probability and segment metadata.
  // These are provider-reported signals, not calibrated transcript accuracy.
@@ -81,10 +81,10 @@ function base64Audio(bytes){
  return btoa(binary);
 }
 function hostedError(status){
- return new VoiceError(status===402||status===429?'Free transcription credit or capacity is unavailable. Please type your meal.':'Transcription is unavailable. Please type your meal.',503);
+ return new VoiceError(status===402||status===429?'Free transcription capacity is unavailable.':'Transcription is unavailable.',status===429?429:503,status===402||status===429?'AI_PROVIDER_BUSY':'AI_PROVIDER_UNAVAILABLE');
 }
 export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}){
- if(!voiceConfigured(env))throw new VoiceError('Voice transcription is not configured. You can record a local note and type it manually.',503);
+ if(!voiceConfigured(env))throw new VoiceError('Voice transcription is not configured.',503,'AI_CONFIG_UNAVAILABLE');
  if((request.headers.get('Content-Type')||'').toLowerCase().trim()!=='audio/wav')invalid();
  const length=request.headers.get('Content-Length');
  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_WAV_BYTES))throw new VoiceError('Recording is too large.',413);
@@ -98,23 +98,23 @@ export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}
   try{
    // Exact account schema accepts bounded raw audio as base64, task=transcribe.
    // No language parameter: model detects the spoken language; never translate.
-   result=await Promise.race([env.AI.run(CF_WHISPER_MODEL,{audio:base64Audio(bytes),task:'transcribe',vad_filter:true,condition_on_previous_text:false},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),35000);})]);
-  }catch(error){throw hostedError(error?.status);}
+   result=await Promise.race([env.AI.run(CF_WHISPER_MODEL,{audio:base64Audio(bytes),task:'transcribe',vad_filter:true,condition_on_previous_text:false},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503,'AI_TIMEOUT')),35000);})]);
+  }catch(error){if(error instanceof VoiceError)throw error;throw hostedError(error?.status??error?.statusCode??([3036,3040].includes(error?.code)?429:undefined));}
   finally{clearTimeout(timer);}
   if(result instanceof Response){
    if(!result.ok)throw hostedError(result.status);
-   try{result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(result.body,200000)));}catch{throw new VoiceError('Transcription could not be verified.',503);}
+   try{result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(result.body,200000)));}catch{throw new VoiceError('Transcription could not be verified.',503,'AI_PROVIDER_INVALID');}
   }
   return cleanWhisper(result);
  }
  if(voiceProvider(env)==='cloudflare-nova3'){
   let result,timer;
-  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},detect_language:true,smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),35000);})]);}
-  catch{throw new VoiceError('Transcription is unavailable. Please type your meal.',503);}
+  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},detect_language:true,smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503,'AI_TIMEOUT')),35000);})]);}
+  catch(error){if(error instanceof VoiceError)throw error;throw hostedError(error?.status??error?.statusCode??([3036,3040].includes(error?.code)?429:undefined));}
   finally{clearTimeout(timer);}
   if(result instanceof Response){
-   if(!result.ok)throw new VoiceError('Transcription is unavailable. Please type your meal.',503);
-   try{result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(result.body,200000)));}catch{throw new VoiceError('Transcription could not be verified.',503);}
+   if(!result.ok)throw hostedError(result.status);
+   try{result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(result.body,200000)));}catch{throw new VoiceError('Transcription could not be verified.',503,'AI_PROVIDER_INVALID');}
   }
   return cleanTranscript(result);
  }
@@ -123,9 +123,9 @@ export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}
  catch{throw new VoiceError('Transcription timed out or could not connect. Type your meal or try later.',503);}
  if(!response.ok){
   // Don't expose/log the body or request metadata; do not retry or fall back.
-  if(response.status===402||response.status===429)throw new VoiceError('Free transcription credit or capacity is unavailable. Please type your meal.',503);
+  if(response.status===402||response.status===429)throw hostedError(response.status);
   throw new VoiceError('Transcription is unavailable. Please type your meal.',503);
  }
- let json;try{json=JSON.parse(new TextDecoder().decode(await readBounded(response.body,200000)));}catch{throw new VoiceError('Transcription could not be verified. Please type your meal.',503);}
+ let json;try{json=JSON.parse(new TextDecoder().decode(await readBounded(response.body,200000)));}catch{throw new VoiceError('Transcription could not be verified. Please type your meal.',503,'AI_PROVIDER_INVALID');}
  return cleanTranscript(json);
 }

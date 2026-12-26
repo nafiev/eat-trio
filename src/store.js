@@ -1,4 +1,4 @@
-import {EMPTY_TARGETS,validateTargets,mergeTargets} from './targets.js';
+import {EMPTY_TARGETS,STARTER_TARGETS,validateTargets,mergeTargets} from './targets.js';
 import {inspectImage} from './capture.js';
 // EatTrio: versioned local snapshots, all durable edits in one IndexedDB transaction.
 const VERSION=1;
@@ -116,8 +116,12 @@ export function parseBackup(text){
   for(const k of TABLES)check(raw.counts[k]===data[k].length,'INVALID_BACKUP_COUNTS');
   return data;
 }
-export function exportBackupBundle(state,targets){
- const settings=validateTargets(targets);if(Object.values(settings).every(v=>v===null))return exportBackup(state);
+export function exportBackupBundle(state,targets,configured){
+ const settings=validateTargets(targets);
+ // With a known absent key, export v1 (no settings) rather than freeze examples.
+ // Explicit all-null settings use existing v2 so a portable opt-out survives.
+ // Two-argument callers retain legacy behavior because their setting origin is unknown.
+ if(configured===false||configured===undefined&&Object.values(settings).every(v=>v===null))return exportBackup(state);
  const base=JSON.parse(exportBackup(state));base.schemaVersion=2;base.targets=settings;
  const result=JSON.stringify(base);check(textSize(result)<=MAX_BACKUP,'BACKUP_TOO_LARGE');return result;
 }
@@ -130,8 +134,13 @@ export function parseBackupBundle(text){
  return {state:parseBackup(JSON.stringify(raw)),targets:settings};
 }
 export function previewRestoreBundle(current,incoming){
- const plan=previewRestore(current.state,incoming.state),targetPlan=mergeTargets(current.targets,incoming.targets);
- return {...plan,conflicts:plan.conflicts+targetPlan.conflicts,targets:targetPlan};
+ const plan=previewRestore(current.state,incoming.state);
+ // A fresh profile's displayed examples are not saved user settings. An explicit
+ // v2 backup may replace those examples (including cleared/null values) without
+ // manufacturing a conflict. Existing saved settings retain additive semantics.
+ const adoptsBackupSettings=current.targetsConfigured===false&&incoming.targets!==null;
+ const targetPlan=mergeTargets(adoptsBackupSettings?EMPTY_TARGETS():current.targets,incoming.targets);
+ return {...plan,conflicts:plan.conflicts+targetPlan.conflicts,targets:{...targetPlan,adoptsBackupSettings}};
 }
 export function previewRestore(current,incoming){
   const merged=validated(current), source=validated(incoming);
@@ -194,11 +203,12 @@ export async function openStore(name='eattrio-v1'){
       const os=tx.objectStore('state'),root=os.get('root'),settings=os.get('targets');let result,error;
       tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(error||tx.error||Error('STORE_TRANSACTION_ABORTED'));
       settings.onsuccess=()=>{try{
-        const current={state:root.result===undefined?empty():validated(root.result),targets:settings.result===undefined?EMPTY_TARGETS():validateTargets(settings.result)};
+        const current={state:root.result===undefined?empty():validated(root.result),targets:settings.result===undefined?STARTER_TARGETS():validateTargets(settings.result),targetsConfigured:settings.result!==undefined};
         if(mode==='readonly'){result=current;return;}
-        const next=mutator(current);result={state:validated(next.state),targets:validateTargets(next.targets)};
+        const next=mutator(current);result={state:validated(next.state),targets:validateTargets(next.targets),targetsConfigured:next.targetsConfigured===true};
         // Separate key: old open tabs write only root and cannot erase targets.
-        os.put(result.state,'root');os.put(result.targets,'targets');
+        // Missing key remains missing on v1 restore; starter defaults are implicit.
+        os.put(result.state,'root');if(result.targetsConfigured)os.put(result.targets,'targets');
       }catch(e){error=e;tx.abort();}};
     });
   }
@@ -206,8 +216,8 @@ export async function openStore(name='eattrio-v1'){
   return {
     read:()=>run('readonly'), update, close:()=>db.close(),
     readBundle:()=>runBundle('readonly'),
-    updateTargets:(targets,expected)=>runBundle('readwrite',current=>{check(JSON.stringify(current.targets)===JSON.stringify(validateTargets(expected)),'TARGETS_CHANGED');return {...current,targets:validateTargets(targets)};}),
-    restoreBundle:incoming=>runBundle('readwrite',current=>{const plan=previewRestoreBundle(current,incoming);check(!plan.conflicts,'BACKUP_CONFLICT');return {state:plan.merged,targets:plan.targets.merged};}),
+    updateTargets:(targets,expected)=>runBundle('readwrite',current=>{check(JSON.stringify(current.targets)===JSON.stringify(validateTargets(expected)),'TARGETS_CHANGED');return {...current,targets:validateTargets(targets),targetsConfigured:true};}),
+    restoreBundle:incoming=>runBundle('readwrite',current=>{const plan=previewRestoreBundle(current,incoming);check(!plan.conflicts,'BACKUP_CONFLICT');return {state:plan.merged,targets:plan.targets.merged,targetsConfigured:current.targetsConfigured||incoming.targets!==null};}),
     restore:incoming=>{const source=validated(incoming);return update(current=>{const plan=previewRestore(current,source);check(!plan.conflicts,'BACKUP_CONFLICT');for(const k of TABLES)current[k]=plan.merged[k];});}
   };
 }

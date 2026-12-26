@@ -1,3 +1,4 @@
+from browser_ui_helpers import editable,open_settings
 """Synthetic browser QA, actual MediaRecorder and mocked same-origin gateway; no external data."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -21,13 +22,13 @@ with sync_playwright() as p:
   if f.is_file():r.fulfill(status=200,path=str(f),content_type='text/javascript' if f.suffix in ('.js','.mjs') else 'text/css' if f.suffix=='.css' else 'text/html' if f.suffix=='.html' else None)
   else:r.fulfill(status=404,body='')
  page.route(origin+'/**',route)
- page.goto(origin+'/');page.locator('[data-mode="voice"]').click();page.get_by_role('button',name='Record audio').click();page.get_by_role('button',name='Stop recording').wait_for(timeout=15000);page.wait_for_timeout(1100);page.get_by_role('button',name='Stop recording').click();page.get_by_role('button',name='Transcribe',exact=True).wait_for(timeout=15000);assert not captured;assert page.locator('audio').count()==1
- cap=False;page.get_by_role('button',name='Transcribe',exact=True).click();page.get_by_text('Transcription is not configured',exact=False).wait_for();assert not captured;assert page.locator('audio').count()==1
- cap=True;page.get_by_role('button',name='Transcribe',exact=True).click();page.locator('[data-voice-transcript]').wait_for(timeout=15000)
- assert page.locator('[data-voice-transcript]').input_value()=='Synthetic spoken oats'
+ page.goto(origin+'/');page.locator('[data-mode="voice"]').click();page.get_by_role('button',name='Record audio').click();page.get_by_role('button',name='Stop recording').wait_for(timeout=15000);page.wait_for_timeout(1100);page.get_by_role('button',name='Stop recording').click();page.locator('[data-action="enable-voice-send"]').wait_for(timeout=15000);assert not captured;assert page.locator('audio').count()==1
+ cap=False;page.locator('[data-action="enable-voice-send"]').click();page.get_by_text('This AI feature is not configured',exact=False).wait_for();assert not captured;assert page.locator('audio').count()==1
+ cap=True;page.get_by_role('button',name='Transcribe',exact=True).click();page.wait_for_function("document.querySelector('[data-draft-field=note]').value==='Synthetic spoken oats'",timeout=15000)
+ assert page.locator('[data-draft-field="note"]').input_value()=='Synthetic spoken oats';assert page.locator('[data-voice-transcript]').count()==0
  page.screenshot(path=str(out/'voice-review-320.png'),full_page=True)
- page.locator('[data-voice-transcript]').fill('Edited synthetic oats');page.get_by_role('button',name='Add transcript to description').click();assert page.locator('[data-draft-field="note"]').input_value()=='Edited synthetic oats'
- page.get_by_role('button',name='Discard draft',exact=True).click()
+ page.locator('[data-draft-field="note"]').fill('Edited synthetic oats');assert page.locator('[data-draft-field="note"]').input_value()=='Edited synthetic oats'
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click()
  with page.expect_file_chooser(timeout=7000) as direct:page.locator('[data-dock-action="gallery"]').click()
  direct.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')})
  page.locator('[data-photo-preview] img').wait_for(timeout=10000);page.get_by_role('button',name='Replace photo').click()
@@ -37,11 +38,11 @@ with sync_playwright() as p:
  with page.expect_file_chooser(timeout=7000) as info:page.locator('#camera-file').click()
  info.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')})
  page.locator('[data-photo-preview] img').wait_for(timeout=10000);page.locator('[data-draft-field="note"]').fill('Synthetic photo note')
- page.get_by_role('button',name='Analyze photo').click();page.locator('[data-draft-field="base.kcal"]').wait_for(timeout=15000)
+ page.locator('[data-action="enable-analyze-photo"]').click();page.locator('[data-draft-field="total.kcal"]').wait_for(timeout=15000)
  assert page.locator('[data-draft-field="base.kcal"]').input_value()=='220';assert page.locator('[data-draft-field="base.protein"]').input_value()=='';assert page.locator('[data-draft-field="provenance.kcal"]').input_value()=='estimate';assert page.locator('[data-draft-field="provenance.protein"]').input_value()=='unknown'
  assert page.get_by_text('AI estimate assumptions: pictured serving.',exact=False).count()>=1
  page.locator('.brand-lockup').evaluate('(img)=>img.decode()');page.screenshot(path=str(out/'photo-review-430.png'),full_page=True)
- page.get_by_role('button',name='Discard draft',exact=True).click()
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click()
  for width,height,scale in [(320,800,1),(390,844,1),(430,932,1),(844,390,1),(320,800,2)]:
   page.set_viewport_size({'width':width,'height':height});page.evaluate('(s)=>document.documentElement.style.fontSize=(16*s)+"px"',scale)
   for view in ['home','history','settings']:
@@ -66,23 +67,23 @@ with sync_playwright() as p:
  for view in ['home','history','settings']:
   page.locator(f'.bottom-nav [data-view="{view}"]').click();page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
   page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();page.wait_for_timeout(100);assert page.evaluate('scrollY<2')
- page.locator('[data-mode="text"]').click();page.locator('[data-draft-field="name"]').fill('Brand test draft');page.locator('[data-draft-field="note"]').fill('Recoverable note')
+ page.locator('[data-mode="text"]').click();editable(page,'name').fill('Brand test draft');page.locator('[data-draft-field="note"]').fill('Recoverable note')
  page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();assert page.get_by_text('Brand test draft',exact=True).count()==1
- page.locator('[data-action="resume"]').click();page.get_by_role('button',name='Resume draft',exact=True).click();assert page.locator('[data-draft-field="note"]').input_value()=='Recoverable note'
- page.get_by_role('button',name='Enter nutrition manually').click();page.locator('[data-draft-field="base.kcal"]').fill('123')
+ page.locator('[data-action="resume"]').click();assert page.locator('[data-draft-field="note"]').input_value()=='Recoverable note'
+ page.get_by_role('button',name='Enter manually').click();editable(page,'base.kcal').fill('123')
  page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();assert page.get_by_text('Brand test draft',exact=True).count()==1
- page.locator('[data-action="resume"]').click();page.get_by_role('button',name='Resume draft',exact=True).click();assert page.locator('[data-draft-field="base.kcal"]').input_value()=='123'
- page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('.page-home').wait_for()
+ page.locator('[data-action="resume"]').click();assert page.locator('[data-draft-field="base.kcal"]').input_value()=='123'
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click();page.locator('.page-home').wait_for()
  for name,kcal,protein,fiber in [('Demo oat bowl',500,30,10),('Demo rice bowl',450,22.5,7.5)]:
-  page.locator('[data-mode="text"]').click();page.locator('[data-draft-field="name"]').fill(name);page.locator('[data-draft-field="note"]').fill('Synthetic meal for demonstration')
-  page.get_by_role('button',name='Enter nutrition manually').click()
-  for k,v in [('kcal',kcal),('protein',protein),('fiber',fiber)]:page.locator(f'[data-draft-field="base.{k}"]').fill(str(v/1.5 if kcal==450 else v))
+  page.locator('[data-mode="text"]').click();editable(page,'name').fill(name);page.locator('[data-draft-field="note"]').fill('Synthetic meal for demonstration')
+  page.get_by_role('button',name='Enter manually').click()
+  for k,v in [('kcal',kcal),('protein',protein),('fiber',fiber)]:editable(page,'base.'+k).fill(str(v/1.5 if kcal==450 else v))
   if kcal==450:
    page.locator('[data-draft-field="portion.amount"]').fill('1.5')
    page.locator('h1').click();page.wait_for_timeout(150)
    assert '450' in page.locator('[data-capture-total="kcal"]').inner_text()
    page.screenshot(path=str(out/'brand-review-390.png'),full_page=True)
-  page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for()
+  page.get_by_role('button',name='Save meal').click();page.locator('.page-home').wait_for()
  page.locator('.energy-summary').click();page.locator('#expenditure-form [name="kcal"]').fill('2000');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
  assert '950' in page.locator('.target-kcal .vessel-copy-base').inner_text();assert '1,050' in page.locator('.energy-summary').inner_text()
  page.locator('.bottom-nav [data-view="history"]').click();page.locator('.meal-card').first.wait_for();page.locator('.meal-card').first.locator('[data-action="toggle-favorite"]').click();page.get_by_text('Unfavorite',exact=True).first.wait_for()

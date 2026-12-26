@@ -1,0 +1,6 @@
+/* An update is an action, not an additional onboarding screen. */
+.pwa-update-banner{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--control-border);border-radius:10px;background:var(--soft);overflow-wrap:anywhere}
+.pwa-update-banner p{margin:0;font-size:.88rem;line-height:1.35;font-weight:650}
+.pwa-update-banner .btn{justify-self:start;margin:0}
+.pwa-build{display:block;font-size:.75rem;color:inherit;opacity:.78;overflow-wrap:anywhere}
+.pwa-update-banner [data-pwa-update]{justify-self:stretch;width:100%;min-height:54px;font-size:1.05rem}

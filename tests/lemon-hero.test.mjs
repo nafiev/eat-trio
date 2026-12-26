@@ -59,7 +59,7 @@ test('balance stays separate from personal intake targets and selected dates are
  const h=render(s);
  assert.match(h,/−1,050 kcal/);assert.doesNotMatch(h,/<dialog/);
  const detail=renderScreen({state:s,date,view:'home',targets:goals,energyDetail:true});assert.match(detail,/So far/);
- assert.match(detail,/aria-label="Edit expenditure"/);assert.match(h,/aria-current="page">Today/);
+ assert.match(detail,/aria-label="Edit expenditure"/);assert.match(h,/aria-current="page">[\s\S]*?<span>Today<\/span>/);
  assert.equal((h.match(/data-dock-action="/g)||[]).length,4);
  const historical=render(s,goals,dateShift(date,-1));
  assert.match(vessel(historical,'kcal'),/Intake unknown/);assert.doesNotMatch(historical,/−1,050/);

@@ -201,3 +201,90 @@ Actual browser microphone→record/stop→exact gateway w/ mocked Whisper metada
 
 26 December 2026, 23:58 ICT. Main source `30fa61d3a4fb71121f0579c42a14ee041fac6e77`; exact final static shell `bb7b8c5b55c6ec0ab1a6`, 28/28 anonymous actual HTTPS assets, 657,520 bytes. The release candidate's 14 local suite gates, 88 web and 36 backend mocked tests are the exact runtime. Hosted standard public runner succeeded ([run](https://github.com/nafiev/eat-trio/actions/runs/51978271996)). Pages Functions and pinned Worker are enabled; previous compatible deployment/version retained, no D1 reset. Browser actual one-photo result and explicit save above. No repeat speech/text provider calls. The owner and judge can use the manual path regardless of optional Free quota, privacy consent or speech recognition.
 
+
+
+## Physical-feedback engineering candidate — 27 December 2026 (local only)
+
+The owner reported failures in the Android browser. An old home layout in the physical screenshot established that the previous app shell remained active; the user later reached the updated dock. Read-only Cloudflare aggregate confirmed three HTTP400 responses before any photo reservation, a client disconnection, and exhausted daily application voice allowance (12); account-level provider telemetry included successful requests. The earlier desktop browser proof is not equivalent to physical acceptance; do not infer exact personal content or hardware success from these signals.
+
+The private candidate is intentionally not yet promoted. It adds explicit safe cache update and build identifier, sole-window verification, routine inline version/provider/purpose-scoped consent/revocation, direct recoverable saved drafts, practical error/quota feedback, custom confirmation only where meaningful, and immediate durable voice-to-description transfer without a second mandatory Add click. Recording remains editable and playback is retained; exact automatic replacement cannot overwrite a manually edited preexisting description. Transient hidden application state does not cancel a consented estimation; active microphone recording stops when hidden, and actual page departure cancels transient work. No quota reset or additional provider calls were made. Recent actual account readbacks distinguish app caps and successful provider invocations, not physical recognition quality.
+
+Independent actual Chromium checks with a mocked same-origin gateway verified 24 cases at 320/390 px (consent persistence/revocation, gallery, editable voice handoff/re-record, existing note safety, hidden transition, quota block, multiple drafts and confirmation). The exact pre-layout integrated target migration verified 8 additional Chromium/IndexedDB checks, including implicit defaults without writes, explicit all-null, v1/v2 restores, previous settings and cross-handle conflict rejection. A separate real-browser reproduction of permission revoked during pending capabilities and a voice result arriving during the discard-confirmation modal exposed regressions, which were repaired and retested in the local integrated candidate. Actual old photographed-style shell migration proved the old cache persisted while a second window remained, new explicit safe update refused busy/offline/second-window activation, reloaded the exact controller on deliberate action, and preserved 3 drafts and 1 meal across a cold offline page restart. All tests use synthetic data; no new model calls. The owner subsequently approved the compact UI and broader daily caps. Implementation approval does not itself authorize publication.
+
+
+### Exact approved compact-UI and daily-limit integration (local only)
+
+Final integrated local shell `66b367a233cf636ae9f8`, service-worker SHA-256
+`dc955d5051b7c1454c779eadff03b07c46de7ca95afeff2ee15d13ce4343f5c0`.
+**110/110 web tests, 41/41 API mock tests, 16/16 local integrated suite gates.**
+An additional explicit starter-target CTA real-browser test passed, totaling
+nine target migration/restore checks. The independently tested native picker,
+real browser WAV recording → exact gateway with mocked bindings, consent
+revocation, draft handoff and one edited local save passed; no actual provider
+calls. This is not physical-phone acceptance.
+
+Actual local Chromium verification covers 17 manual actions, 10 real
+IndexedDB transaction checks, six synthetic-shell lifecycle cases, nine actual
+cold-offline cases, historical date selection at 320/390, target backup and
+conflict behavior, metric vessel 48 viewport cases/144 pixel checks/forced
+colors, fixed media navigation 15 cases, no-implicit-upload mock AI,
+two privacy-race cases, 24 consent/voice cases (320 and 390), safe update
+from preceding exact public shell through two generations preserving three
+drafts and one meal, and compact UI across 320/390/430, landscape and 200%.
+The 320×568 Settings landing fits one viewport. Sticky review actions remain
+reachable with measured keyboard/dock space. Direct consumed-total editing
+tested at 2/1 and 37.5/100 portions, null, zero, fractional IEEE display,
+untouched estimate provenance, invalid pending ratio and rapid duplicate save.
+
+The approved daily quota change alters only 20 photo, 30 description and 30
+voice limits. The unchanged real SQLite atomic update statement and unchanged
+D1 schema were tested with concurrent synthetic rows initialized with prior
+consumption: exact remaining 15/16/18 admitted and subsequent UTC-day and
+50/100/60 lifetime bounds enforced. The voice duration cap remains 2,700
+seconds. No production quota changes or actual API requests were executed.
+
+
+### Planned next versions (not current PWA functionality)
+
+1. Android native with permissioned Health Connect data import; the separate compiled candidate is not a published native app and needs durable signing, physical-source and device acceptance.
+2. iOS native with permissioned Apple Health (HealthKit), subsequent to Android acceptance; planned, not built, signed, or physically tested.
+
+Neither is browser-based access to native health data. The current PWA continues to accept manual dated total expenditure, distinguish partial/unknown data, and avoid inventing totals.
+
+
+## Final integrated compact/CTA and disabled-default Groq candidate — local verification only
+
+Exact final shell `c2c84d708038d068d005`, SW SHA-256
+`be4804766fafa1b454c335ad5cc8844707f3d5ab37c4bac349f4f5768b6ab8e2`,
+runtime source manifest `96c83632b90c95ddff1cd6de98fd638558fc96a2f2c9a3884ed3b567ffdc7921`.
+**118/118 web, 50/50 backend mocked, 19/19 local full suite gates** passed.
+Actual Chromium computed 195 primary/secondary/disabled/destructive color and
+state cases across 320×568, 390, 430, landscape and 200%; real local compact
+capture/review, safe update, offline, backup, accessibility, date/targets,
+draft, consent and exact gateway scenarios passed. No page errors/off-origin
+requests or real model calls. Disabled buttons do not impersonate available
+actions; positive primary actions use opaque Lemon, destructive choices red,
+secondary and navigation remain quiet.
+
+The optional Groq client tests covered seven actual synthetic browser cases:
+no-key disabled, app cap, untyped HTTP error, cross-tab revocation during
+capability check, explicit text, retained audio and preview photo. An additional
+three exact integrated browser → actual gateway → real SQLite → mocked provider
+cases establish that disabled/no-key and exhausted app quota produce no alternate
+POST; a typed primary capacity result plus separate provider consent produces
+one explicitly selected GPT-OSS estimate and one edited saved meal; voice
+recording stays recoverable while Groq's 64,999ms cooldown rejects before
+aggregate reserve/outbound, then the exact 65,000ms boundary allows an explicit
+Whisper transcript transfer to the same editable description. No forced
+provider switch or silent retransmission. The initial pre-final legacy test
+incorrectly assumed the last request remained the primary POST; it now asserts
+the exact single POST followed by a read-only capability GET, no alternate
+control/POST, no unsafe weakening of the behavior check. Final exact retest passed.
+
+Groq is staged and disabled until a separate dedicated server key, current
+Free/no-payment/ZDR/model-permission confirmation, additive ledger readback and
+controlled actual provider qualification. Qwen image model remains a separate
+optional preview, not production reliability. The live Cloudflare provider
+proofs remain historical real results on compatible prior production; this
+candidate does not establish new live or physical hardware success. No ledger
+reset, live deployment, paid request or new provider inference occurred.

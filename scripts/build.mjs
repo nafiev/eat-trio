@@ -125,21 +125,70 @@ function shellWorker() {
     if (!url.search && assets.has(url.href)) event.respondWith(serve(url.href));
   });
 
-  self.addEventListener('message', event => {
-    if (event.data?.type !== 'EATTRIO_CHECK_CACHE' || !event.ports?.[0]) return;
-    const port = event.ports[0];
-    event.waitUntil((async () => {
-      let ready = false;
-      try {
-        const cache = await caches.open(cacheName);
-        ready = true;
-        for (const url of assets.keys()) {
-          if (!await cache.match(url)) { ready = false; break; }
+  async function completeCache(verifyBytes = false) {
+    try {
+      const cache = await caches.open(cacheName);
+      for (const [url,asset] of assets) {
+        const response=await cache.match(url);
+        if (!response) return false;
+        if (verifyBytes) {
+          const bytes=await response.arrayBuffer();
+          const sum=await crypto.subtle.digest('SHA-256',bytes);
+          if (Array.from(new Uint8Array(sum), n=>n.toString(16).padStart(2,'0')).join('')!==asset.sha256) return false;
         }
-      } catch { ready = false; }
-      port.postMessage({ type: 'EATTRIO_CACHE_STATE', ready, version: VERSION });
+      }
+      return true;
+    } catch { return false; }
+  }
+
+  function inScope(url) {
+    try {
+      const u = new URL(url);
+      return u.origin === scopeURL.origin && u.pathname.startsWith(scopeURL.pathname);
+    } catch { return false; }
+  }
+
+  self.addEventListener('message', event => {
+    if (!event.ports?.[0]) return;
+    const port = event.ports[0];
+    if (event.data?.type === 'EATTRIO_CHECK_CACHE') {
+      event.waitUntil((async () => {
+        port.postMessage({ type: 'EATTRIO_CACHE_STATE', ready: await completeCache(), version: VERSION, applyLeaseVersion: 1 });
+      })());
+      return;
+    }
+    if (event.data?.type !== 'EATTRIO_APPLY_UPDATE') return;
+    // The page requests activation only after safely flushing all edits. A
+    // waiting worker must also verify its own version, complete verified cache,
+    // and that no other scoped browser client can have unsaved work.
+    event.waitUntil((async () => {
+      const reject = reason => port.postMessage({ type: 'EATTRIO_UPDATE_RESULT', accepted: false, version: VERSION, reason });
+      if (event.data.version !== VERSION) return reject('version');
+      if (!event.source || event.source.type !== 'window' || !inScope(event.source.url)) return reject('source');
+      // A delayed async cache/client check must never activate after the
+      // requesting editor has timed out and unlocked. Both clocks share the
+      // same browser's time origin; reject malformed or overly long leases.
+      const expiresAt = event.data.expiresAt;
+      const validLease = () => {
+        if (!Number.isSafeInteger(expiresAt)) return false;
+        const remaining = expiresAt - Date.now();
+        return remaining > 0 && remaining <= 4000;
+      };
+      if (!validLease()) return reject('expired');
+      try {
+        if (!await completeCache(true)) return reject('incomplete-cache');
+        if (!validLease()) return reject('expired');
+        const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => inScope(c.url));
+        if (windows.length !== 1 || windows[0].id !== event.source.id) return reject('other-clients');
+        if (!validLease()) return reject('expired');
+        // Deliberate, user-initiated exception to ordinary no-skipWaiting.
+        // No client is forcibly reloaded by the worker.
+        await self.skipWaiting();
+        port.postMessage({ type: 'EATTRIO_UPDATE_RESULT', accepted: true, version: VERSION });
+      } catch { reject('activation'); }
     })());
   });
+
 }
 
 export async function build({ root = DEFAULT_ROOT } = {}) {

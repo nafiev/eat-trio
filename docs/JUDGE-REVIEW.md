@@ -62,3 +62,11 @@ software license. Project licensing remains an owner decision; see
 
 No assumption is made that automated reviewer agents use specific heuristics;
 the same evidence is intended to be clear to both human and machine readers.
+
+
+### Planned next versions (not current PWA functionality)
+
+1. Android native with permissioned Health Connect data import; the separate compiled candidate is not a published native app and needs durable signing, physical-source and device acceptance.
+2. iOS native with permissioned Apple Health (HealthKit), subsequent to Android acceptance; planned, not built, signed, or physically tested.
+
+Neither is browser-based access to native health data. The current PWA continues to accept manual dated total expenditure, distinguish partial/unknown data, and avoid inventing totals.

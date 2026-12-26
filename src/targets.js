@@ -1,6 +1,8 @@
-// Optional personal comparison values, never nutritional recommendations.
+// Editable illustrative starter comparison values, never personal nutritional recommendations.
 export const TARGET_KEYS=['kcal','protein','fiber'];
 export const EMPTY_TARGETS=()=>({kcal:null,protein:null,fiber:null});
+// Only a missing settings key is eligible. Existing explicit/ambiguous nulls stay empty.
+export const STARTER_TARGETS=()=>({kcal:2000,protein:75,fiber:25});
 const limit=k=>k==='kcal'?100000:10000;
 export function validateTargets(x){
  if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).length!==3||!TARGET_KEYS.every(k=>Object.hasOwn(x,k)&&(x[k]===null||typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>=0.000001&&x[k]<=limit(k))))throw Error('INVALID_TARGETS');

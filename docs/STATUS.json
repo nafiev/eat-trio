@@ -374,6 +374,100 @@
       "appShellVersion": "16c477babe8a64f57657",
       "providerCalls": 0,
       "artifacts": 0
+    },
+    "physicalFeedbackCandidate": {
+      "state": "final-local-candidate-verified-awaiting-release-decision",
+      "baseRuntimeRevision": "30fa61d3a4fb71121f0579c42a14ee041fac6e77",
+      "physicalFeedback": "Earlier cached client confirmed by screenshot; later updated layout observed; complete physical AI/voice/camera acceptance not established.",
+      "implementedLocal": [
+        "Explicit safe service-worker update and version indicator",
+        "Purpose-specific inline informed consent and pre-dispatch revoke guard",
+        "Direct voice transcript to same draft description, retained audio, no duplicate handoff",
+        "Typed safe per-operation quota/validation/provider/network errors, no GET reservation",
+        "Reachable multiple saved drafts and in-app meaningful confirmations",
+        "Editable implicit adult starter 2000 kcal/75g protein/25g fiber; preserve all saved values incl null",
+        "Unified capture and main navigation dock, compact sticky review/capture primary actions, five focused Settings subpages",
+        "Editable consumed totals with inverse ratio, unchanged reference precision and source provenance",
+        "Daily application allowance 20 photo/30 description/30 voice; existing global lifetime 50/100/60 and 2700 audio seconds unchanged",
+        "All-screen semantic Lemon primary actions, clearly neutral disabled states, red destructive controls, quiet secondary/navigation"
+      ],
+      "evidenceScope": "Exact final local 118 web +50 API mock tests and 19/19 suite gates passed; actual Chromium synthetic data with mocked providers and exact SQLite quota SQL. No new actual provider calls, no physical acceptance claim or production promotion.",
+      "targetReference": "https://www.who.int/news-room/fact-sheets/detail/healthy-diet",
+      "appShellVersion": "c2c84d708038d068d005",
+      "serviceWorkerSha256": "be4804766fafa1b454c335ad5cc8844707f3d5ab37c4bac349f4f5768b6ab8e2",
+      "webTests": 118,
+      "backendMockTests": 50,
+      "limitsCandidate": {
+        "daily": {
+          "photo": 20,
+          "text": 30,
+          "voice": 30
+        },
+        "lifetime": {
+          "photo": 50,
+          "text": 100,
+          "voice": 60,
+          "voiceSeconds": 2700
+        },
+        "utcReset": "00:00 UTC",
+        "ledgerReset": false,
+        "schemaChanged": false,
+        "accountAllocationShared": true
+      },
+      "localBrowserSuites": {
+        "passed": 19,
+        "total": 19,
+        "starterChecks": 9,
+        "privacyRaceChecks": 2,
+        "consentVoiceChecks": 24,
+        "oldNewUpdateChecks": 10,
+        "metricViewportCases": 48,
+        "metricPixelChecks": 144,
+        "actualGatewayMockPosts": 3,
+        "actualLocalSavedMeals": 1,
+        "physicalDevice": false,
+        "ctaComputedCases": 195,
+        "groqClientCases": 7,
+        "exactGroqGatewaySQLiteCases": 3
+      },
+      "sqliteExactQuotaSQL": {
+        "status": "passed-local",
+        "schemaChanged": false,
+        "sqlChanged": false,
+        "concurrentPreviousCountsPreserved": true,
+        "liveDBMutation": false
+      },
+      "groqAlternative": {
+        "state": "staged-disabled-until-qualified-dedicated-key",
+        "verifiedLive": false,
+        "mockOnly": true,
+        "primaryUnchanged": true,
+        "models": {
+          "text": "openai/gpt-oss-120b",
+          "voice": "whisper-large-v3",
+          "photoPreview": "qwen/qwen3.8-27b"
+        },
+        "requirements": [
+          "Dedicated secure server key",
+          "Verified exact Groq Free/no payment/ZDR and project model permissions",
+          "Additive quota schema with original counters retained",
+          "Actual controlled synthetic inference and separate user provider-purpose consent",
+          "Photo preview separately authorized and qualified"
+        ],
+        "operatorGuide": "api/GROQ-FALLBACK.md",
+        "clientMockCases": 7,
+        "exactGatewaySQLiteBrowserCases": 3,
+        "sharedExtraGate": {
+          "minimumSpacingSeconds": 65,
+          "dailyCalls": 20,
+          "lifetimeCalls": 40,
+          "reservedDailyTokens": 100000,
+          "dailyAudioSeconds": 900
+        }
+      },
+      "runtimeSourceManifestSha256": "96c83632b90c95ddff1cd6de98fd638558fc96a2f2c9a3884ed3b567ffdc7921",
+      "cachedAssets": 31,
+      "generatedFiles": 33
     }
   },
   "features": [
@@ -503,7 +597,8 @@
       "blockers": [
         "Dedicated durable signing and physical Health Connect / SAF QA",
         "Latest web improvements not integrated into this exact earlier native candidate"
-      ]
+      ],
+      "roadmapRole": "next native version; existing separate build is a candidate, not production distribution"
     },
     {
       "id": "ios-healthkit",
@@ -512,7 +607,8 @@
       "blockers": [
         "Android acceptance",
         "Authorized Apple build/signing environment and physical-device access"
-      ]
+      ],
+      "roadmapRole": "subsequent Apple Health / HealthKit native iOS version; planned only"
     },
     {
       "id": "gemma-text-estimation",
@@ -640,5 +736,22 @@
     "liveBrowser": "passed",
     "liveLockupSha256": "5fadac363516793a8a58d7799c20ce023151e041978337284f9377930d6bf8db",
     "liveAnonymousAssetCount": 28
+  },
+  "roadmap": {
+    "current": "installable mobile-first PWA, manual total expenditure, no native health store access",
+    "nextVersions": [
+      {
+        "platform": "Android",
+        "integration": "Health Connect",
+        "state": "candidate-compiled-not-released",
+        "remaining": "new identity signing, permissions and physical health-source acceptance"
+      },
+      {
+        "platform": "iOS",
+        "integration": "Apple Health / HealthKit",
+        "state": "planned-not-built",
+        "remaining": "authorized native toolchain, signing/entitlement, permissioned integration and physical acceptance"
+      }
+    ]
   }
 }

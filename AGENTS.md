@@ -37,8 +37,10 @@ at a user's existing diary profile.
 3. Balance is recorded intake minus comparable total expenditure; active
    energy and partial/unknown historical data are not a whole-day total.
    Rolling summaries explicitly report covered dates, not imputed missing days.
-4. Portion changes scale each known base nutrient independently. Preserve
-   provenance and raw fractional precision; round presentation only.
+4. Portion changes scale each known base nutrient independently. Editing a consumed
+   total must invert the current valid portion ratio to update the reference;
+   never double-scale or overwrite untouched source precision. Preserve provenance,
+   null versus zero, and raw fractional precision; round presentation only.
 5. Use local civil date labels/24-hour clock for diary and actual ISO timestamps
    for record versions. Do not use UTC date rollover as the diary day.
 6. Local storage operations validate before commit. Additive restore previews
@@ -50,7 +52,15 @@ at a user's existing diary profile.
    expose provider keys.
 8. Auto-detected speech may be wrong. Show only provider-reported language and evidence-based caution; preserve editable transcript and playback until explicit discard/use. Never equate HTTP 200 with language accuracy.
 9. A static provider-absent response is not AI success. Keep any paid route,
-   missing privacy/Free attestation and exhausted budget closed.
+   missing privacy/Free attestation and exhausted budget closed. Consent is scoped
+   to provider, purpose and policy version, revocable and never auto-sends.
+   Daily counters reset lazily at UTC midnight; existing lifetime counters never
+   reset on deployment. The app update must preserve user records, await an idle
+   single-window explicit action and verify the exact waiting cache.
+   The staged Groq alternative must remain disabled until operator Free/no-payment,
+   exact dedicated model/key allowlist and ZDR are verified; an explicit
+   provider-specific action and independent atomic gate are mandatory. Never
+   use it to bypass existing application caps or send data automatically.
 10. Responsive one-hand logging, keyboard focus, fixed main nav/dock and draft-safe
    brand navigation are explicit acceptance requirements. Native picker must be
    invoked on the actual user gesture; cancel creates no new draft. Modal detail

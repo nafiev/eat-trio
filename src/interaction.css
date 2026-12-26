@@ -1,0 +1,12 @@
+.confirm-dialog{width:min(440px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 40px);overflow:auto;margin:auto;border:1px solid #8c70b6;border-radius:16px;padding:20px;background:#fff8e4;color:#2e174c;box-shadow:0 16px 60px #22103833}
+.confirm-dialog::backdrop{background:#21103ba0}
+.confirm-dialog h2{font-size:1.25rem;margin:0 0 10px}
+.confirm-dialog p{margin:0 0 18px;line-height:1.45}
+.confirm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.confirm-actions button{flex:1 1 125px;min-height:44px}
+.ai-scope{font-size:.85rem;margin:.4rem 0;line-height:1.35}
+.saved-drafts .draft-row{margin-top:.5rem}
+/* Confirmation color denotes semantic risk, not simply button position. */
+.confirm-actions button{min-height:52px;font-size:1rem}
+.confirm-actions .danger:not(:disabled){background:#842450;color:#fff4d7;border-color:#842450}
+.confirm-actions .danger:focus-visible{outline-color:#842450}

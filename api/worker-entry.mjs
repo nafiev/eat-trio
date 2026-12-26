@@ -1,5 +1,5 @@
 // Deploy only to the dedicated, quota-bound service after Free is verified.
-// No browser database or server diary; no external model fallback.
+// No browser database or server diary; Groq alternative is disabled unless separately verified and explicitly consented.
 import {makeGateway} from './gateway.mjs';
 import {estimateCloudflareGemmaPhoto} from './PHOTO_cloudflare.mjs';
 import {estimateCloudflareGemmaText} from './TEXT_cloudflare.mjs';

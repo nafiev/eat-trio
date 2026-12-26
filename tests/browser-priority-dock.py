@@ -1,3 +1,4 @@
+from browser_ui_helpers import editable,open_settings
 """Approved priority dock: actual Chromium, isolated synthetic diary, native
 file chooser events and local photo preparation. No real device/provider."""
 from pathlib import Path
@@ -55,18 +56,18 @@ with sync_playwright() as p:
  assert page.locator('.action-dock').count()==0;assert page.locator('[data-draft-field="note"]').count()==1
  s=read(page);assert len(s['drafts'])==1 and s['drafts'][0]['date']=='2024-02-29' and len(s['assets'])==1 and not s['meals']
  page.locator('[data-draft-field="note"]').fill('Synthetic local note')
- page.get_by_role('button',name='Keep draft and close').click();home(page)
+ page.locator('[data-action="back-draft"]').first.click();home(page)
  assert page.locator('#selected-date').input_value()=='2024-02-29'
  saved=read(page);c=chooser(page,'gallery');c.set_files([]);c.element.dispatch_event('cancel');assert read(page)==saved
  checks.append('camera direct source, selected-date durable photo draft, optional note, no log; cancel preserves existing draft')
- page.locator('[data-action="resume"]').click();page.get_by_role('button',name='Resume draft',exact=True).click()
- page.get_by_role('button',name='Discard draft',exact=True).click();home(page);wait_count(page,0);assert not read(page)['assets']
+ page.locator('[data-action="resume"]').click()
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click();home(page);wait_count(page,0);assert not read(page)['assets']
  c=chooser(page,'gallery');c.set_files(photo);page.locator('[data-photo-preview] img').wait_for(timeout=12000)
  assert read(page)['drafts'][0]['date']=='2024-02-29';page.get_by_role('button',name='Replace photo').click();page.locator('#photo-file').wait_for(state='attached')
  with page.expect_file_chooser(timeout=8000) as event:page.locator('label[for="photo-file"]').click()
  event.value.set_files(photo);page.locator('[data-photo-preview] img').wait_for()
  assert len(read(page)['drafts'])==1
- page.get_by_role('button',name='Discard draft',exact=True).click();home(page);wait_count(page,0)
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click();home(page);wait_count(page,0)
  checks.append('gallery direct selection and legacy replacement chooser keep one draft, discard cleans asset')
  d=open_detail(page);assert 'Balance unavailable' in d.inner_text()
  d.get_by_role('button',name='Add expenditure').click();assert page.locator('.page-expenditure').count()==1
@@ -74,14 +75,14 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Go back').click();home(page);assert page.locator('#selected-date').input_value()=='2024-02-29'
  checks.append('historical Calories detail, unavailable balance, edit/cancel returns selected date')
  page.get_by_role('button',name='Go to today',exact=True).click();home(page)
- page.locator('.bottom-nav [data-view="settings"]').click()
+ open_settings(page,'target-settings')
  for k,val in [('kcal','2000'),('protein','110'),('fiber','30')]:page.locator(f'#targets-form [name="{k}"]').fill(val)
  page.locator('#targets-form button[type="submit"]').click();page.get_by_text('Personal targets saved.',exact=True).wait_for()
  page.locator('.bottom-nav [data-view="home"]').click();home(page)
  page.locator('[data-dock-action="text"]').click();page.locator('.capture-screen').wait_for();assert page.locator('.action-dock').count()==0
- page.locator('[data-draft-field="name"]').fill('Demo rice bowl');page.get_by_role('button',name='Enter nutrition manually').click()
- for k,val in [('kcal','950'),('protein','52.5'),('fiber','17.5')]:page.locator(f'[data-draft-field="base.{k}"]').fill(val)
- page.get_by_role('button',name='Save meal once').click();home(page)
+ editable(page,'name').fill('Demo rice bowl');page.get_by_role('button',name='Enter manually').click()
+ for k,val in [('kcal','950'),('protein','52.5'),('fiber','17.5')]:editable(page,'base.'+k).fill(val)
+ page.get_by_role('button',name='Save meal').click();home(page)
  page.locator('.energy-summary').click();page.locator('#expenditure-form [name="kcal"]').fill('2000');page.locator('#expenditure-form button[type="submit"]').click();home(page)
  assert '−1,050 kcal' in page.locator('.energy-summary').inner_text()
  assert '950' in page.locator('.target-kcal .vessel-copy-base').inner_text()
@@ -114,7 +115,7 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':390,'height':844});page.evaluate('document.activeElement.blur()');home(page)
  checks.append('viewport resize with focused date field hides and restores dock')
  page.locator('[data-dock-action="voice"]').click();page.get_by_role('button',name='Record audio').wait_for();assert page.locator('.action-dock').count()==0
- page.get_by_role('button',name='Discard draft',exact=True).click();home(page)
+ page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-confirm-ok]').click();home(page)
  checks.append('Voice route and discard return to fixed dock without changing records')
  assert not errors,errors;assert not external,external;assert not posts,posts
  result=dict(status='PASS',checks=checks,viewports=viewport_cases,providerCalls=0,pageErrors=errors,physicalDevice=False)

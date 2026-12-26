@@ -1,3 +1,4 @@
+from browser_ui_helpers import editable,open_settings
 """Actual EatTrio PWA installation/offline smoke with synthetic diary UI data.
 Copies existing dist to an isolated temporary snapshot; never modifies dist.
 Run: python tests/pwa-actual-browser.py --chrome /path/to/chrome-headless-shell --port 4175
@@ -33,13 +34,13 @@ def expenditure(page, value):
 
 def start_text(page, name, note='synthetic test only'):
     page.locator('[data-action="capture"][data-mode="text"]').click()
-    page.locator('[data-draft-field="name"]').fill(name)
+    editable(page,'name').fill(name)
     page.locator('[data-draft-field="note"]').fill(note)
 
 def complete_meal(page,kcal,protein,fiber):
     page.locator('[data-action="to-review"]').click()
     for field,value in [('kcal',kcal),('protein',protein),('fiber',fiber)]:
-        page.locator('[data-draft-field="base.'+field+'"]').fill(str(value))
+        editable(page,'base.'+field).fill(str(value))
     page.locator('[data-action="save-meal"]').click()
     page.locator('.page-home').wait_for()
 
@@ -107,7 +108,7 @@ def main():
                 wait_text(page,'.energy-summary','180')
                 assert page.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-180'
                 start_text(page,'Offline draft','Keep this synthetic draft across restart')
-                page.get_by_role('button',name='Keep draft and close').click()
+                page.locator('[data-action="back-draft"]').first.click()
                 wait_text(page,'.draft-row','Offline draft')
                 # Truly new page after closing the previous tab with network disabled.
                 context.set_offline(True); page.close()
@@ -121,7 +122,6 @@ def main():
                 assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-180'
                 assert offline.evaluate('!!navigator.serviceWorker.controller')
                 offline.locator('.draft-row [data-action="resume"]').click()
-                offline.get_by_role('button',name='Resume draft').click()
                 assert offline.locator('[data-draft-field="name"]').input_value()=='Offline draft'
                 assert offline.locator('[data-draft-field="note"]').input_value()=='Keep this synthetic draft across restart'
                 complete_meal(offline,100,4,2)
@@ -132,7 +132,7 @@ def main():
                 # Prove another saved meal can be edited offline without adding a duplicate.
                 offline.locator('.bottom-nav [data-view="history"]').click()
                 offline.get_by_role('button',name='Edit Offline oats').click()
-                offline.locator('[data-draft-field="base.kcal"]').fill('430')
+                editable(offline,'base.kcal').fill('430')
                 offline.locator('[data-action="save-meal"]').click()
                 wait_text(offline,'.target-kcal .vessel-copy-base','530')
                 assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-120'
@@ -142,9 +142,9 @@ def main():
                 # the real review screen instead of racing the asynchronous mutation.
                 offline.locator('[data-action="save-meal"]').wait_for(state='visible', timeout=10000)
                 assert offline.locator('[data-action="save-meal"]').is_visible()
-                offline.get_by_role('button',name='Keep draft and close').click()
+                offline.locator('[data-action="back-draft"]').first.click()
                 wait_text(offline,'.target-kcal .vessel-copy-base','530')
-                offline.locator('.bottom-nav [data-view="settings"]').click()
+                open_settings(offline,'backup')
                 with offline.expect_download() as di:
                     offline.locator('[data-action="export"]').click()
                 downloaded=Path(di.value.path()).read_bytes()
@@ -158,7 +158,7 @@ def main():
                 assert nav.from_service_worker and nav.status==200
                 reopened.locator('.page-home').wait_for()
                 wait_text(reopened,'.target-kcal .vessel-copy-base','530')
-                wait_text(reopened,'.draft-row','Unfinished draft')
+                wait_text(reopened,'.draft-row .eyebrow','Draft')
                 assert reopened.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-120'
                 proc=subprocess.Popen(['node',str(ROOT/'scripts/serve.mjs'),str(root)],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 context.set_offline(False);ready(reopened)

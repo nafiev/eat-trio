@@ -102,17 +102,29 @@ text, EN synthetic speech and known photo/additional-language acceptance gaps.
 
 
 ### Personal daily nutrition targets
-The three positive optional comparison values (kcal intake, grams protein,
-grams fiber) are explicitly set by the user, not medical defaults. The separate
-IndexedDB `state/targets` sibling key preserves the original v1 diary root and
-lets older open clients continue recording without erasing settings. Read,
-change and additive restore of the bundle are atomic. Current targets are a
-reference even for historical selected-day summaries, not claims about past
-goals. Unknown/partial intake is explicit; no signed energy balance is inferred
-from an intake target. A v2 backup envelope is written only when targets are
-configured; the updated reader accepts v1 and v2. V1 import does not clear
-current targets; conflicting non-null goals block the entire restore.
+Editable adult starter **comparison examples** are 2,000 kcal intake,
+75 g protein and 25 g fiber. They are not personalized nutrition advice,
+universal requirements, or a prescription. A calorie intake comparison target
+is separate from measured/estimated total daily energy expenditure. Users can
+edit or clear all values at any time; unknown/partial intake remains explicit.
 
+The separate IndexedDB `state/targets` sibling key preserves the original v1
+diary root. Only an actually absent key receives implicit starter values.
+Existing stored numeric, partial-null and all-null settings (including old
+ambiguous all-null values) stay unchanged. Absence stays absent during ordinary
+diary writes or a v1 restore. A target edit or explicit v2 backup restore
+persists the separate key atomically and `targetsConfigured=true`; the flag is
+derived from key presence, not a new diary schema. Current targets are a
+reference for historical selected-day comparisons, not claims about past goals.
+
+V1 backups contain no settings and never replace current values. The existing
+v2 envelope carries explicit targets, including deliberately cleared all-null
+targets. A fresh/missing-key profile may adopt v2 backup settings exactly
+(including null) without mistaking implicit examples for a conflict.
+Already-saved targets retain additive merge and conflicting non-null goals
+block the entire restore. The import preview identifies adoption of backup
+settings on an implicit-starter profile. Local settings export uses key
+presence to select v1 (implicit starter) or v2 (explicit user settings).
 
 ### Integrated priority-capture release
 The Today-only fixed dock separates capture actions from bottom navigation.
@@ -126,3 +138,59 @@ row and Calories entry open an accessible details sheet with the actual selected
 date, comparable total expenditure, provenance and known/unknown states. The
 user retains explicit edit/add and close/focus. No new journal schema, daily
 computation, account or automatic meal commit. See latest release evidence.
+
+
+### Compact physical-feedback candidate (local until separately published)
+
+The Today capture dock and three main tabs share one continuous fixed surface.
+Manage bottom inset from measured dock/footer size and visual viewport; keep
+controls visible during scroll and do not overlap the software keyboard.
+
+The Home view keeps primary metrics and quick capture prominent; Settings is
+a single-screen menu with focused Targets, AI & privacy, Backup, Install/update
+and About screens. Reference, date and note controls are progressive disclosures.
+The primary capture/review action remains fixed; all paths preserve unfinished
+drafts unless the user explicitly discards one.
+
+Edit consumed nutrition directly by inverting the **validated current ratio**
+(amount / reference amount) to compute stored base values. Keep the unrounded
+base internally, display concise decimal values, and do not rewrite an untouched
+estimate on focus or presentation-only changes. Null is unknown, zero is known;
+invalid or nonfinite input cannot silently save.
+
+Per-purpose consent consists of local provider/scope/version tokens outside
+diary/backup, not authentication. Revocation and immediate pre-dispatch checking
+protect future sends; data already transmitted cannot be recalled. A successful
+transcript may populate an unmodified/empty description once, but never
+automatically trigger food analysis or override a user's conflicting edit.
+The safe updater checks exact content hashes, idle diary state and sole window;
+old clients may need a normal close/reopen to receive that behavior.
+
+The quota ledger is globally shared and atomically reserved before each model
+attempt, including failed upstream attempts. The approved daily caps in the
+candidate are 20/30/30 for photo/text/voice, while lifetime 50/100/60 and 2,700
+audio seconds remain unchanged. A read-only capability snapshot exposes safe
+remaining counts and UTC reset, not personal data or a provider availability
+guarantee. No ledger reset or paid route.
+
+
+### Disabled-default Groq alternative
+
+Primary provider preference remains the proven Cloudflare routes. The optional
+server-side Groq adapter, with exact text/voice models and separately allowed
+photo preview, is configured only with verified dedicated key, Free/no-payment,
+ZDR and exact model permissions. The key never reaches static assets or browser.
+The browser offers a second explicit provider-specific consent/action only after
+a typed primary provider capacity/unavailability response, a fresh exact-model
+capability and remaining aggregate quota. No automatic retry/resend or paid
+fallback. Invalid inputs, app-level quota, ambiguous/network errors and revoked
+consent never trigger the alternate. The current draft/recording stays local
+and editable. Further outbound action remains explicit.
+
+A separate additive persistent Groq ledger shares a 65-second gate across
+models, per-day/lifetime and reserved token/audio limits. Existing aggregate
+application caps also apply to each attempted model request, and failure is
+conservatively counted. When disabled, missing configuration, schema or key
+cannot send to Groq. No live Groq claim or new provider activation without
+qualification. Model/plan/permission evidence and secure operator steps are in
+[api/GROQ-FALLBACK.md](../api/GROQ-FALLBACK.md).

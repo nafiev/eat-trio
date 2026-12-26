@@ -48,7 +48,7 @@ consent, payload bounds, model response shape, and unchanged draft identity.
 Consent header protects ordinary cross-site form submissions, **not authentication**.
 Global D1 quota therefore applies to every caller including anonymous demo clients.
 Reserve atomically before inference and never refund on provider timeout/error.
-Per UTC day/lifetime: photo 10/50, text 20/100, voice 12/60 with at most 2,700
+Per UTC day/lifetime: photo 20/50, text 30/100, voice 30/60 with at most 2,700
 seconds lifetime. Do not reset counter tables during updates. A missing/unavailable
 ledger fails closed; hard account-level Free allocation is shared across services.
 No automatic paid fallback or retry. Keep worker observability/payload logging off;
@@ -82,10 +82,21 @@ Observed service response metadata for the exact pinned Gemma binding included
 `@cf/google/gemma-4-26b-a4b-it-external`. The suffix has no callable schema in
 live model lookup; narrowly accepted only as exact returned metadata, not a second
 route or separately verified provider. Reject unrelated labels. Canonical model
-and standard Workers AI data policy apply; no alternative endpoint/key/fallback.
+and standard Workers AI data policy apply to this canonical primary route; no alternative provider is silently selected.
 
 Official documentation:
 - https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
 - https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://developers.cloudflare.com/workers-ai/platform/data-usage/
+
+
+## Staged next candidate (not currently public)
+
+The next candidate adds a read-only, same-origin capability quota snapshot: exact per-purpose UTC daily/lifetime remaining and recording seconds, no reservation or payload data on GET. The snapshot distinguishes application cap, lifetime pilot cap, invalid input, provider capacity and local network/timeout. POST still atomically reserves every model attempt; the candidate daily caps are 20 photo / 30 text / 30 voice, with original lifetime and audio-duration maxima and every consumed counter untouched.
+
+Client first-use permission is separate for photo + optional note, text description, and recording, bound to provider and disclosure version, stored only in the current browser, not in diary backups. An explicit Analyze/Transcribe action is still required every time; selecting a file or recording it never uploads. Revocation rechecks at dispatch and aborts matching outstanding work where possible; an already-sent request cannot be recalled. Voice transcription fills the same editable local description once and does not automatically send it for nutrition estimation. Provider raw error strings and user content are never emitted in diagnostics.
+
+## Optional explicitly consented Groq alternative (staged)
+
+See [GROQ-FALLBACK.md](GROQ-FALLBACK.md) for the disabled-by-default operator gates, additive schema and bounded verification. Primary routes are unchanged; no runtime availability is claimed.

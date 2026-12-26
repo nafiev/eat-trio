@@ -1,5 +1,6 @@
 // Explicit Cloudflare Workers AI binding route; no OpenRouter or Gemini fallback.
 // See the public model schema, Workers Free pricing, and data usage docs.
+import {VoiceError} from './voice.mjs';
 import {PhotoEstimateError, PHOTO_SYSTEM_PROMPT, validatePhotoInput, validatePhotoOutput} from './PHOTO_gemma.mjs';
 export const CF_PHOTO_MODEL='@cf/google/gemma-4-26b-a4b-it';
 // The call stays pinned to the exact CF binding. These exact metadata spellings
@@ -73,7 +74,7 @@ export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={
  // The gateway must revalidate plan/permissions operationally; this is not a billing query.
  if(env.EATTRIO_CF_WORKERS_FREE_CONFIRMED!=='1'||typeof env.AI?.run!=='function'||typeof reserveQuota!=='function')refuse('PHOTO_DISABLED');
  const {image,note}=validatePhotoInput(input);
- let permitted;try{permitted=await reserveQuota('photo',1);}catch(e){refuse(e?.status===429?'PHOTO_RATE_LIMITED':'PHOTO_QUOTA_UNAVAILABLE',e?.status===429?429:503);}
+ let permitted;try{permitted=await reserveQuota('photo',1);}catch(e){if(e instanceof VoiceError)throw e;refuse('PHOTO_QUOTA_UNAVAILABLE',503);}
  if(permitted!==true)refuse('PHOTO_RATE_LIMITED',429);
  const args={
   stream:false,store:false,max_completion_tokens:700,chat_template_kwargs:{enable_thinking:false},temperature:0.2,response_format:nutritionResponseFormat(),

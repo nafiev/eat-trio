@@ -65,3 +65,22 @@ test('voice review retains only temporary playback, shows provider-reported lang
  const applied=[],c=createVoiceController({env:f.env,onTranscript:(x,id)=>applied.push([x,id])});await c.start('d');c.stop();assert.equal(await c.send('d'),true);assert.equal(c.state().audioUrl,'blob:synthetic-1');assert.deepEqual(c.state().detection,{language:'ru',needsReview:true});assert.match(c.state().message,/may be inaccurate/);assert.deepEqual(released,[]);assert.equal(await c.send('d'),false);assert.equal(applied.length,0);
  await c.start('d');assert.deepEqual(released,['blob:synthetic-1']);assert.equal(c.state().detection,null);c.stop();await c.send('d');c.edit('Два варёных яйца');c.use('d');assert.deepEqual(applied,[['Два варёных яйца','d']]);assert.deepEqual(released,['blob:synthetic-1','blob:synthetic-2']);assert.equal(c.state().detection,null);
 });
+
+test('successful transcription immediately supplies the editable description once without compulsory add action',async()=>{
+ const f=fixture(),applied=[];
+ const c=createVoiceController({env:f.env,onTranscriptReady:(x,id)=>{applied.push([x,id]);return true;},onTranscript:()=>{throw Error('duplicate apply')}});
+ await c.start('d');c.stop();assert.equal(await c.send('d'),true);
+ assert.deepEqual(applied,[['Synthetic meal','d']]);assert.equal(c.state().transcriptApplied,true);assert.equal(c.state().status,'review');
+ assert.equal(c.use('d'),false);assert.equal(await c.send('d'),false);assert.equal(f.calls.length,1);c.cancel();
+ assert.equal(c.state().transcriptApplied,false);
+});
+
+test('revoking remembered permission during preflight prevents text, photo and voice POST without losing recording',async()=>{
+ const {analyzeText}=await import('../src/photo-ai.js');let permitted=true,posts=0;
+ const fetcher=async(url,opt)=>{if(opt.method==='POST'){posts++;return Response.json({});}permitted=false;return Response.json({textConfigured:true,photoConfigured:true})};
+ await assert.rejects(analyzeText({text:'two eggs',consent:true,authorize:()=>permitted,fetcher}),e=>e.code==='AI_CONSENT');assert.equal(posts,0);
+ permitted=true;
+ await assert.rejects(analyzePhoto({prepare:photoPrepare,asset:{mime:'image/jpeg',data:'/9j/wAALCAABAAEBAREA/9oACAEBAAA/AAH/2Q=='},note:'',consent:true,authorize:()=>permitted,fetcher}),e=>e.code==='AI_CONSENT');assert.equal(posts,0);
+ const f=fixture();let allowed=true;f.env.fetch=async(url,opt)=>{if(opt.method==='POST'){posts++;return Response.json({});}allowed=false;return Response.json({voiceConfigured:true,voiceProvider:'cloudflare-whisper-v3-turbo'});};
+ const c=createVoiceController({env:f.env});await c.start('d');c.stop();assert.equal(await c.send('d',()=>allowed),false);assert.equal(c.state().status,'recorded');assert.equal(posts,0);c.cancel();
+});

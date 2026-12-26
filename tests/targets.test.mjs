@@ -26,7 +26,27 @@ test('old v1 backups work; targets v2 includes targets without changing root sch
  assert.equal(previewRestoreBundle({state,targets:{...goals,kcal:2300}},parseBackupBundle(v2)).conflicts,1);
  const corrupt=JSON.parse(v2);corrupt.targets.kcal=0;assert.throws(()=>parseBackupBundle(JSON.stringify(corrupt)));
 });
-test('settings no invented defaults and targets do not replace calorie balance',()=>{
- const h=renderScreen({state:empty(),date:'2026-12-26',view:'settings',targets:EMPTY_TARGETS()});
- assert.match(h,/Daily nutrition targets/);assert.match(h,/name="kcal" value="" placeholder="Not set"/);assert.match(h,/separate from energy expenditure/);
+test('Settings renders explicit cleared targets and explains illustrative starters, not energy balance',()=>{
+ const h=renderScreen({state:empty(),date:'2026-12-26',view:'target-settings',targets:EMPTY_TARGETS()});
+ assert.match(h,/<h1>Targets<\/h1>/);assert.match(h,/name="kcal" value="" placeholder="Not set"/);assert.match(h,/Intake ≠ expenditure/);
+});
+
+test('illustrative starter defaults are a new object and empty remains explicit clear',async()=>{
+ const {STARTER_TARGETS}=await import('../src/targets.js');
+ assert.equal(typeof STARTER_TARGETS,'function');
+ const first=STARTER_TARGETS();assert.deepEqual(first,{kcal:2000,protein:75,fiber:25});first.kcal=1;
+ assert.deepEqual(STARTER_TARGETS(),{kcal:2000,protein:75,fiber:25});assert.deepEqual(EMPTY_TARGETS(),{kcal:null,protein:null,fiber:null});
+});
+test('backup distinguishes implicit starter from deliberate clear using existing v1/v2 formats',()=>{
+ const state=empty(),starter={kcal:2000,protein:75,fiber:25};
+ const b=JSON.parse(exportBackupBundle(state,starter,false));assert.equal(b.schemaVersion,1);assert.equal(Object.hasOwn(b,'targets'),false);
+ const clear=JSON.parse(exportBackupBundle(state,EMPTY_TARGETS(),true));assert.equal(clear.schemaVersion,2);assert.deepEqual(parseBackupBundle(JSON.stringify(clear)).targets,EMPTY_TARGETS());
+});
+test('first restore adopts backup targets over implicit starter, v1 preserves implicit values, explicit settings conflict unchanged',()=>{
+ const state=empty(),starter={kcal:2000,protein:75,fiber:25},b={state,targets:{kcal:1850,protein:null,fiber:35}};
+ const unconfigured={state,targets:starter,targetsConfigured:false};
+ const preview=previewRestoreBundle(unconfigured,b);assert.equal(preview.conflicts,0);assert.deepEqual(preview.targets.merged,b.targets);assert.equal(preview.targets.adoptsBackupSettings,true);
+ const cleared=previewRestoreBundle(unconfigured,{state,targets:EMPTY_TARGETS()});assert.equal(cleared.conflicts,0);assert.deepEqual(cleared.targets.merged,EMPTY_TARGETS());assert.equal(cleared.targets.adoptsBackupSettings,true);
+ const old=previewRestoreBundle(unconfigured,{state,targets:null});assert.deepEqual(old.targets.merged,starter);assert.equal(old.targets.adoptsBackupSettings,false);
+ const explicit=previewRestoreBundle({...unconfigured,targetsConfigured:true},b);assert.equal(explicit.conflicts,2);assert.equal(explicit.targets.adoptsBackupSettings,false);
 });

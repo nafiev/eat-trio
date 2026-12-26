@@ -7,13 +7,13 @@ export function validateTextInput(input){
  return input.text.trim();
 }
 export async function estimateCloudflareGemmaText(input,{env={},reserveQuota}={}){
- if(env.EATTRIO_CF_WORKERS_FREE_CONFIRMED!=='1'||typeof env.AI?.run!=='function'||typeof reserveQuota!=='function')throw new VoiceError('Text analysis is not configured.',503);
+ if(env.EATTRIO_CF_WORKERS_FREE_CONFIRMED!=='1'||typeof env.AI?.run!=='function'||typeof reserveQuota!=='function')throw new VoiceError('Text analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
  const text=validateTextInput(input);
  if(await reserveQuota('text',1)!==true)throw new VoiceError('Text analysis allowance unavailable.',429);
  const args={stream:false,store:false,max_completion_tokens:700,chat_template_kwargs:{enable_thinking:false},temperature:0.2,response_format:nutritionResponseFormat(),messages:[{role:'system',content:TEXT_SYSTEM_PROMPT},{role:'user',content:'Food description only: '+JSON.stringify(text)}]};
  let response,timer;
- try{response=await Promise.race([env.AI.run(CF_PHOTO_MODEL,args),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Text analysis timed out.',503)),45000);})]);}
- catch(e){if(e instanceof VoiceError)throw e;const rate=e?.status===429||e?.statusCode===429||e?.code===3040||e?.code===3036;throw new VoiceError(rate?'Text analysis allowance or capacity unavailable.':'Text analysis is unavailable.',rate?429:503);}
+ try{response=await Promise.race([env.AI.run(CF_PHOTO_MODEL,args),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Text analysis timed out.',503,'AI_TIMEOUT')),45000);})]);}
+ catch(e){if(e instanceof VoiceError)throw e;const rate=e?.status===429||e?.statusCode===429||e?.code===3040||e?.code===3036;throw new VoiceError(rate?'Text analysis allowance or capacity unavailable.':'Text analysis is unavailable.',rate?429:503,rate?'AI_PROVIDER_BUSY':'AI_PROVIDER_UNAVAILABLE');}
  finally{clearTimeout(timer);}
  try{return resultObject(response);}catch(e){
   const d=estimateDiagnostic(e?.code);

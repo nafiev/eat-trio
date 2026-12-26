@@ -46,6 +46,16 @@ against a personal diary browser profile.
 | Three-metric layout | `CHROME_PATH=/path/to/chromium python tests/browser-lemon-hero.py` | Synthetic target progress and responsive pixel/layout cases |
 | Optional AI capture | `CHROME_PATH=/path/to/chromium python tests/browser-ai-flow.py` | Browser-only with mocked gateway, consent, editable estimate and error fallback |
 | Priority capture dock | `CHROME_PATH=/path/to/chromium python tests/browser-priority-dock.py` | Actual native file chooser event/cancel, selected-date draft, modal focus, viewport/keyboard accommodation (desktop emulation) |
+| Compact capture/review/settings | `CHROME_PATH=/path/to/chromium python tests/browser-compact-ui.py` | Real Chromium viewport/200%/keyboard emulation, consumed totals and exact inverse reference, explicit save once, settings subpages |
+| Consent, voice and drafts | `CHROME_PATH=/path/to/chromium python tests/browser-consent-voice-physical.py` | Isolated synthetic browser through mocked gateway; permission, transcript handoff, failed request, multiple drafts |
+| Cross-tab privacy races | `CHROME_PATH=/path/to/chromium python tests/browser-privacy-races.py` | Revocation before dispatch and concurrent discard-confirmation/voice completion |
+| Actual browser + exact gateway | `EATTRIO_CHROME=/path/to/chromium node tests/browser-exact-gateway.mjs` | Actual capture/recording, real gateway validators and mocked D1/model bindings; never calls a provider |
+| Safe app update | `python tests/pwa-update-browser.py --chrome /path/to/chromium --old-dist /path/to/prior/dist` | Requires exact preceding built shell; two-window/active editor/offline refusal, explicit exact update and cold offline preservation |
+| Starter target migration | `CHROME_PATH=/path/to/chromium python tests/browser-starter-targets.py` | Actual IndexedDB missing-key defaults, preserved opt-out, v1/v2 restore and explicit starter action |
+| Groq client policy | `CHROME_PATH=/path/to/chromium python tests/browser-groq-client.py` | Disabled/no-key, typed vs untyped errors, caps, revocation, separate explicit text/voice/preview photo consent; mocked gateway only |
+| Exact integrated fallback | `python tests/browser-exact-gateway.py --chrome /path/to/chromium` (Node 24+ optional QA) | Actual Chromium, real gateway and SQLite atomic quota SQL, entirely synthetic CF AI/Groq HTTP fixtures, no real provider |
+
+
 
 The shell update test may use an isolated temporary derivative; it cannot
 modify the deployed site. Browser recordings and screenshots in `.qa/` are
