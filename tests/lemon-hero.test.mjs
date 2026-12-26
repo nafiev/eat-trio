@@ -8,14 +8,15 @@ const meal=(id,kcal,protein,fiber)=>({id,date,time:'12:30',name:'Synthetic meal'
 const state=meals=>({version:1,meals,drafts:[],favorites:[],expenditures:[],days:[],assets:[],receipts:[]});
 const render=(s,targets=goals,selected=date)=>renderScreen({state:s,date:selected,view:'home',targets});
 const vessel=(html,key)=> {
-  const match=html.match(new RegExp('(<div class="target-vessel target-'+key+'"[\\s\\S]*?<\\/div>\\s*<\\/div>)'));
+  const tag=key==='kcal'?'button':'div';
+  const match=html.match(new RegExp('(<'+tag+'(?: type="button")? class="target-vessel target-'+key+'"[\\s\\S]*?<\\/'+tag+'>)'));
   assert.ok(match,'Missing '+key+' target vessel');return match[1];
 };
 const getClip=(html,key)=> {
   const match=html.match(new RegExp('<clipPath id="target-'+key+'-fill" clipPathUnits="objectBoundingBox"><rect x="0" y="([^"]+)" width="1" height="([^"]+)"'));
   assert.ok(match,'Missing exact clip for '+key);return match.slice(1).map(Number);
 };
-test('three independent intake target vessels with exact bottom-up clip and one accessible image label each',()=>{
+test('three independent intake target vessels with exact bottom-up clip and one accessible label each (Calories is a detail button)',()=>{
  for(const pct of [0,1,25,50,75,99,100,125]){
   const s=state([meal('m1',2000*pct/100,100*pct/100,30*pct/100)]);
   const h=render(s);
@@ -24,9 +25,9 @@ test('three independent intake target vessels with exact bottom-up clip and one 
   for(const key of Object.keys(goals)){
    const t=vessel(h,key),[y,height]=getClip(h,key),expected=Math.min(1,pct/100);
    assert.ok(Math.abs(height-expected)<1e-12);assert.ok(Math.abs(y-(1-expected))<1e-12);
-   assert.match(t,/role="img" aria-label="/);
+   if(key==='kcal')assert.match(t,/<button[^>]+aria-haspopup="dialog"/);else assert.match(t,/role="img" aria-label="/);
    assert.match(t,new RegExp(pct+'% of target'));
-   assert.equal((t.match(/role="img"/g)||[]).length,1);
+   assert.equal((t.match(/aria-label="/g)||[]).length,1);
    assert.equal((t.match(/vessel-copy[^"]*" aria-hidden="true"/g)||[]).length,2);
    if(pct>100)assert.match(t,/\+\d[\d,.]* (kcal|g) over target/);
    else assert.doesNotMatch(t,/over target/);
@@ -56,15 +57,16 @@ test('balance stays separate from personal intake targets and selected dates are
  const s=state([meal('m1',950,52.5,17.5)]);
  s.expenditures=[{id:'e1',date,kcal:2000,type:'total',coverage:'so-far',source:'manual',updatedAt:stamp,revision:1}];
  const h=render(s);
- assert.match(h,/class="balance-figure"><strong>−1,050<\/strong>/);assert.match(h,/Energy balance so far/);
- assert.match(h,/aria-label="Edit total expenditure"/);assert.match(h,/aria-current="page">Today/);
- assert.equal((h.match(/data-action="capture"/g)||[]).length,3);
+ assert.match(h,/−1,050 kcal/);assert.doesNotMatch(h,/<dialog/);
+ const detail=renderScreen({state:s,date,view:'home',targets:goals,energyDetail:true});assert.match(detail,/So far/);
+ assert.match(detail,/aria-label="Edit expenditure"/);assert.match(h,/aria-current="page">Today/);
+ assert.equal((h.match(/data-dock-action="/g)||[]).length,4);
  const historical=render(s,goals,dateShift(date,-1));
  assert.match(vessel(historical,'kcal'),/Intake unknown/);assert.doesNotMatch(historical,/−1,050/);
 });
 test('intentional zero is different from an empty day even without expenditure',()=>{
  const s=state([]);s.days=[{id:'day-'+date,date,complete:true,intentionalZero:true,revision:1,updatedAt:stamp}];
- const h=render(s);
+ const h=renderScreen({state:s,date,view:'home',targets:goals,energyDetail:true});
  assert.match(vessel(h,'kcal'),/0 kcal, Target 2,000 kcal, 0% of target/);
  assert.match(h,/Enter a comparable total expenditure/);
  assert.doesNotMatch(h,/A missing record is not zero intake/);

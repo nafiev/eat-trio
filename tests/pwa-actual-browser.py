@@ -24,7 +24,9 @@ def ready(page):
     poll(page,"()=>window.__eatTrioTestStatus?.().offlineReady === true")
 
 def expenditure(page, value):
-    page.locator('[aria-label="Edit total expenditure"]').click()
+    if page.locator('.energy-summary').get_attribute('data-action')=='nav':page.locator('.energy-summary').click()
+    else:
+        page.locator('.energy-summary').click();page.locator('dialog [data-action="nav"][data-view="expenditure"]').click()
     page.locator('#expenditure-form [name="kcal"]').fill(str(value))
     page.locator('#expenditure-form button[type="submit"]').click()
     page.locator('.page-home').wait_for()
@@ -100,10 +102,10 @@ def main():
                 assert untouched==cacheinfo and not any('/api/' in x for x in untouched)
                 start_text(page,'Offline oats')
                 complete_meal(page,420,18,7)
-                wait_text(page,'.hero-bottom','420')
+                wait_text(page,'.target-kcal .vessel-copy-base','420')
                 expenditure(page,600)
-                wait_text(page,'.balance-figure','180')
-                assert page.locator('.balance-figure strong').inner_text().replace('−','-')=='-180'
+                wait_text(page,'.energy-summary','180')
+                assert page.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-180'
                 start_text(page,'Offline draft','Keep this synthetic draft across restart')
                 page.get_by_role('button',name='Keep draft and close').click()
                 wait_text(page,'.draft-row','Offline draft')
@@ -114,31 +116,34 @@ def main():
                 assert nav.from_service_worker and nav.status==200
                 offline.locator('.page-home').wait_for()
                 assert offline.locator('.brand-lockup').evaluate('async img=>{await img.decode();return img.naturalWidth>0 && img.naturalHeight>0}')
-                wait_text(offline,'.hero-bottom','420')
+                wait_text(offline,'.target-kcal .vessel-copy-base','420')
                 wait_text(offline,'.draft-row','Offline draft')
-                assert offline.locator('.balance-figure strong').inner_text().replace('−','-')=='-180'
+                assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-180'
                 assert offline.evaluate('!!navigator.serviceWorker.controller')
                 offline.locator('.draft-row [data-action="resume"]').click()
                 offline.get_by_role('button',name='Resume draft').click()
                 assert offline.locator('[data-draft-field="name"]').input_value()=='Offline draft'
                 assert offline.locator('[data-draft-field="note"]').input_value()=='Keep this synthetic draft across restart'
                 complete_meal(offline,100,4,2)
-                wait_text(offline,'.hero-bottom','520')
-                assert offline.locator('.balance-figure strong').inner_text().replace('−','-')=='-80'
+                wait_text(offline,'.target-kcal .vessel-copy-base','520')
+                assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-80'
                 expenditure(offline,650)
-                assert offline.locator('.balance-figure strong').inner_text().replace('−','-')=='-130'
+                assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-130'
                 # Prove another saved meal can be edited offline without adding a duplicate.
                 offline.locator('.bottom-nav [data-view="history"]').click()
                 offline.get_by_role('button',name='Edit Offline oats').click()
                 offline.locator('[data-draft-field="base.kcal"]').fill('430')
                 offline.locator('[data-action="save-meal"]').click()
-                wait_text(offline,'.hero-bottom','530')
-                assert offline.locator('.balance-figure strong').inner_text().replace('−','-')=='-120'
+                wait_text(offline,'.target-kcal .vessel-copy-base','530')
+                assert offline.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-120'
                 # Explicit repeat opens a new draft; no calorie delta before save.
                 offline.locator('.quick-card [data-action="repeat"]').first.click()
+                # Repeat creates the draft transactionally through IndexedDB; await
+                # the real review screen instead of racing the asynchronous mutation.
+                offline.locator('[data-action="save-meal"]').wait_for(state='visible', timeout=10000)
                 assert offline.locator('[data-action="save-meal"]').is_visible()
                 offline.get_by_role('button',name='Keep draft and close').click()
-                wait_text(offline,'.hero-bottom','530')
+                wait_text(offline,'.target-kcal .vessel-copy-base','530')
                 offline.locator('.bottom-nav [data-view="settings"]').click()
                 with offline.expect_download() as di:
                     offline.locator('[data-action="export"]').click()
@@ -152,9 +157,9 @@ def main():
                 reopened=new_page();nav=reopened.goto(origin,wait_until='domcontentloaded')
                 assert nav.from_service_worker and nav.status==200
                 reopened.locator('.page-home').wait_for()
-                wait_text(reopened,'.hero-bottom','530')
+                wait_text(reopened,'.target-kcal .vessel-copy-base','530')
                 wait_text(reopened,'.draft-row','Unfinished draft')
-                assert reopened.locator('.balance-figure strong').inner_text().replace('−','-')=='-120'
+                assert reopened.locator('.energy-summary strong').inner_text().replace('−','-').replace(' kcal','')=='-120'
                 proc=subprocess.Popen(['node',str(ROOT/'scripts/serve.mjs'),str(root)],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 context.set_offline(False);ready(reopened)
                 assert reopened.evaluate('navigator.onLine')

@@ -24,12 +24,12 @@ export function voiceSupport(env=globalThis){
  return typeof env.MediaRecorder.isTypeSupported==='function'&&FORMATS.some(t=>env.MediaRecorder.isTypeSupported(t));
 }
 export function createVoiceController({env=globalThis,onChange=()=>{},onTranscript=()=>{},timeoutMs=60000}={}){
- let token=0,session=null,status='idle',message='',transcript='',duration=0;
- const state=()=>({status,message,transcript,duration,audioUrl:session?.audioUrl||'',supported:voiceSupport(env),online:env.navigator?.onLine!==false});
+ let token=0,session=null,status='idle',message='',transcript='',duration=0,detection=null;
+ const state=()=>({status,message,transcript,duration,detection,audioUrl:session?.audioUrl||'',supported:voiceSupport(env),online:env.navigator?.onLine!==false});
  const emit=()=>onChange(state());
  function release(s){if(!s)return;clearTimeout(s.limit);clearInterval(s.tick);clearTimeout(s.deadline);s.abort?.abort();if(s.recorder?.state!=='inactive')try{s.recorder?.stop();}catch{}stopTracks(s.stream);if(s.audioUrl){env.URL?.revokeObjectURL(s.audioUrl);s.audioUrl=null;}s.parts=[];s.blob=null;}
- function cancel({notify=true}={}){token++;release(session);session=null;status='idle';message='';transcript='';duration=0;if(notify)emit();}
- function fail(s,text){if(session!==s)return;token++;release(s);session=null;status='error';message=text;transcript='';duration=0;emit();}
+ function cancel({notify=true}={}){token++;release(session);session=null;status='idle';message='';transcript='';duration=0;detection=null;if(notify)emit();}
+ function fail(s,text){if(session!==s)return;token++;release(s);session=null;status='error';message=text;transcript='';duration=0;detection=null;emit();}
  function stop(){const s=session;if(!s||status!=='recording')return;status='finalizing';clearInterval(s.tick);clearTimeout(s.limit);duration=Math.min(MAX_SECONDS,Math.max(1,Math.round((Date.now()-s.started)/1000)));try{s.recorder.stop();stopTracks(s.stream);if(session===s&&status==='finalizing')s.deadline=setTimeout(()=>fail(s,'The recording could not finish. Try again or type instead.'),5000);}catch{fail(s,'Could not finish recording. Try again or type.');}emit();}
  async function start(draftId){
   if(!['idle','error','review'].includes(status)||typeof draftId!=='string'||!draftId)return false;
@@ -72,13 +72,18 @@ export function createVoiceController({env=globalThis,onChange=()=>{},onTranscri
    const ready=await configured('voice',env.fetch,s.abort.signal,'cloudflare-whisper-v3-turbo');if(session!==s)return false;clearTimeout(s.deadline);
    if(!ready){status='recorded';message='Transcription is not configured or currently unavailable. Keep playing your recording locally, or type instead.';emit();return false;}
    message='Preparing audio locally…';emit();const body=await convertAudio(s.blob,env);if(session!==s)return false;message='Transcribing…';s.deadline=setTimeout(()=>s.abort.abort(),timeoutMs);emit();
-   const r=await env.fetch('/api/transcribe',{method:'POST',body,headers:{'Content-Type':'audio/wav','X-EatTrio-Consent':'voice'},signal:s.abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const r=await env.fetch('/api/transcribe',{method:'POST',body,headers:{'Content-Type':'audio/wav','X-EatTrio-Consent':'voice','X-EatTrio-Voice-Provider':'cloudflare-whisper-v3-turbo'},signal:s.abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(session!==s)return false;
    if(!r.ok)throw Error('unavailable');
    const len=r.headers?.get('content-length');if(len&&Number(len)>16000)throw Error('invalid');
    const raw=await r.text();if(raw.length>16000)throw Error('invalid');
    const result=JSON.parse(raw);if(!result||typeof result.text!=='string'||!result.text.trim()||result.text.length>2000)throw Error('invalid');
-   if(session!==s)return false;clearTimeout(s.deadline);s.blob=null;if(s.audioUrl){env.URL?.revokeObjectURL(s.audioUrl);s.audioUrl=null;}status='review';transcript=result.text.trim();message='Review the transcript before adding it to your description.';emit();return true;
+   if(session!==s)return false;clearTimeout(s.deadline);
+   // Keep this temporary local recording available while the transcript is reviewed.
+   // Only explicit use/discard, re-record, leaving the draft or page close releases it.
+   const meta=result.detection,lang=typeof meta?.language==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8}){0,2}$/.test(meta.language)?meta.language:null;
+   detection=lang||meta?.needsReview===true?{language:lang,needsReview:meta?.needsReview===true}:null;
+   status='review';transcript=result.text.trim();message=detection?.needsReview?'Recognition may be inaccurate. Play the recording and correct the text, or record again.':'Review the transcript against your recording before adding it to your description.';emit();return true;
   }catch{if(session===s){clearTimeout(s.deadline);status='recorded';message='Transcription did not complete. Your recording remains available locally. No automatic retry. Try again explicitly or type instead.';emit();}return false;}
  }
  function edit(value){if(status==='review'&&typeof value==='string'&&value.length<=2000)transcript=value;}

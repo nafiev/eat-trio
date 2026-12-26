@@ -29,16 +29,16 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Enter nutrition manually').click();assert page.locator('[data-draft-field="date"]').input_value()=='2024-02-29'
   for k,value in [('kcal',500),('protein',30),('fiber',10)]:page.locator(f'[data-draft-field="base.{k}"]').fill(str(value))
   page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for();assert page.locator('#selected-date').input_value()=='2024-02-29'
-  page.locator('[aria-label="Edit total expenditure"]').click();assert page.locator('.masthead-date').inner_text()=='29-02-2024';page.locator('[name="kcal"]').fill('600');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
+  page.locator('.energy-summary').click();assert page.locator('.masthead-date').inner_text()=='29-02-2024';page.locator('[name="kcal"]').fill('600');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
   page.locator('.bottom-nav [data-view="history"]').click();page.locator('.meal-card').wait_for();assert '500' in page.locator('.history-subtotal').inner_text()
   page.locator('[data-action="toggle-day"]').click();page.get_by_text('Food logging complete',exact=True).wait_for()
   page.locator('.bottom-nav [data-view="settings"]').click();assert page.locator('.masthead-date').inner_text()=='29-02-2024'
   page.locator('.bottom-nav [data-view="history"]').click();assert page.locator('#selected-date').input_value()=='2024-02-29'
-  page.locator('.meal-card [data-action="edit-meal"]').click();assert page.locator('[data-draft-field="date"]').input_value()=='2024-02-29';page.locator('[data-draft-field="base.kcal"]').fill('550');page.get_by_role('button',name='Save changes').click();page.locator('.page-home').wait_for();assert '550' in page.locator('.hero-bottom').inner_text();assert '600' in page.locator('.hero-bottom').inner_text()
+  page.locator('.meal-card [data-action="edit-meal"]').click();assert page.locator('[data-draft-field="date"]').input_value()=='2024-02-29';page.locator('[data-draft-field="base.kcal"]').fill('550');page.get_by_role('button',name='Save changes').click();page.locator('.page-home').wait_for();assert '550' in page.locator('.target-kcal .vessel-copy-base').inner_text();page.locator('.target-kcal').click();assert '600 kcal' in page.locator('dialog.energy-dialog').inner_text();page.get_by_role('button',name='Close energy details').click()
   page.screenshot(path=str(root/'.qa'/f'date-home-{width}.png'))
   page.locator('.bottom-nav [data-view="history"]').click();page.locator('.meal-card [data-action="delete-meal"]').click();page.get_by_text('No meals logged for',exact=False).wait_for();assert page.locator('#selected-date').input_value()=='2024-02-29'
   page.locator('.bottom-nav [data-view="home"]').click();assert page.locator('#selected-date').input_value()==today
-  assert '600' not in page.locator('.hero-bottom').inner_text()
+  assert 'Add expenditure' in page.locator('.energy-summary').inner_text();page.locator('.target-kcal').click();assert '600 kcal' not in page.locator('dialog.energy-dialog').inner_text();page.get_by_role('button',name='Close energy details').click()
   data=page.evaluate("async()=>{const m=await import('/src/store.js'),s=await m.openStore();const data=await s.read();s.close();return data;}")
   assert len(data['meals'])==0 and len(data['expenditures'])==1 and data['expenditures'][0]['date']=='2024-02-29'
   assert not errors,errors

@@ -1,3 +1,16 @@
+# Acceptance evidence — current public build and local candidate
+
+**Current observed live build (26 Dec 2026):** source [246ecdc8](https://github.com/nafiev/eat-trio/commit/246ecdc8ef042ef848131e42894fbdc45644f652), [CI 51963013182](https://github.com/nafiev/eat-trio/actions/runs/51963013182), shell `16c477babe8a64f57657`, deployment `3ed15d55-9f49-43e7-9e6b-f74fa7be102a`. Anonymous readback matched 27/27 exact asset hashes (638,197 bytes). 78 web and 34 backend mocked tests PASS. All fixtures synthetic; actual desktop Chromium 390px touch emulation is not a physical device.
+
+- **Real production text passed:** English description 255 kcal / 13 g protein / 4 g fiber; Russian description 225/13/4. Both structured, editable with item/portion assumption. One synthetic entry explicitly changed to 256 kcal and saved exactly once; the other discarded.
+- **Real production speech partially accepted:** synthetic English recording auto-transcribed meaning accurately, editable transcript→actual text estimate. Synthetic Russian and Thai failed language/content; Mandarin detected but materially inaccurate. No mandatory language selector, no translation, no claim of all-language success or physical hardware acceptance. Previous controlled preview direct EN/RU speech success does not erase later production RU failure.
+- **Photo route rejection reproduced:** actual production picker→canvas→HTTP400 prior to inference, draft and manual values safe. Exact encoder inserted a fixed ICC APP2 marker. Private candidate removes nonessential marker bytes; local unchanged strict gateway accepted the normalized image and its decoded 720×540 RGBA (1,555,200 samples) stayed byte-identical. That candidate is not yet deployed; requires actual live photo retest after authorized release.
+- Optional finite daily/lifetime quota; Free/no-payment attested by owner, billing read access unavailable. No paid fallback and no automatic retry. Manual diary works independently of model/recognition accuracy. No personal health data or real user audio/photo used in these tests.
+
+The following chronology preserves earlier checkpoints; statements about staged/static builds or inference absence refer to those *historical* revisions, not the current public deployment. Latest integrated private candidate results are recorded at the end and in [STATUS.json](STATUS.json).
+
+---
+
 # Acceptance evidence — Phase 1 prototype
 
 26 December 2026. All fixtures synthetic; desktop Chromium with mobile viewport simulation is not physical-device testing.
@@ -28,7 +41,7 @@ Use only synthetic records.
 
 The owner reported misaligned native file controls and rejected keyboard-only dictation. The candidate has equal camera/gallery controls using real file inputs, actual in-app MediaRecorder controls with local playback, explicit consent and validated optional transcription/AI photo API, and durable editable meal review. Main-tab navigation is fixed within the visual viewport with measured content padding; semantic brand buttons return to Today at top and flush pending draft edits before leaving capture/review.
 
-Verified: 60/60 web units, 19/19 backend synthetic units, actual SQLite quota reservation and schema idempotence, and Chromium integration on 320/390/430 px (synthetic microphone and mocked responses). Tests covered actual recording/playback, canonical PCM WAV, capability-false without upload, explicit consent, edited transcript, nullable photo estimate, no auto-log, 15 fixed-navigation viewport/tab cases including landscape and 200% text, five brand navigation cases and capture/review draft recovery. No actual cloud model response is claimed. Physical Android microphone/file chooser and provider behavior require owner re-test. The live static release has no configured provider; no audio or photo is sent if capability is absent.
+Verified: 60/60 web units, 19/19 backend synthetic units, actual SQLite quota reservation and schema idempotence, and Chromium integration on 320/390/430 px (synthetic microphone and mocked responses). Tests covered actual recording/playback, canonical PCM WAV, capability-false without upload, explicit consent, edited transcript, nullable photo estimate, no auto-log, 15 fixed-navigation viewport/tab cases including landscape and 200% text, five brand navigation cases and capture/review draft recovery. No actual cloud model response is claimed. Physical Android microphone/file chooser and provider behavior require owner re-test. At that historical checkpoint the static release had no configured provider; no audio or photo is sent if capability is absent.
 
 ## Independent reproducibility pass — 26 December 2026, 19:15 ICT
 
@@ -130,7 +143,7 @@ Candidate shell `7557d9437f28b0077c92`, 26 cached assets. No inference calls.
 [Source](https://github.com/nafiev/eat-trio/commit/847b5a3c8621e955b2cfbae2de8f44ade4a499c3)
 and [actual hosted CI](https://github.com/nafiev/eat-trio/actions/runs/51958154391):
 72/72 web and 24/24 mocked backend tests, exact 76/76 source blobs.
-Current static Cloudflare Pages production deployment
+At that checkpoint, static Cloudflare Pages production deployment
 `79bad45e-b21b-43ff-8355-967a477e33b2` serves [EatTrio](https://eat-trio.pages.dev/).
 Exact manifest and independent anonymous SHA-256 27/27 assets, 631,767 bytes,
 strict CSP retained. Prior W01 + L20 deployment retained for rollback.
@@ -168,3 +181,16 @@ explicitly after actual English and Russian semantic synthetic audio success;
 a Russian word required correction. Nothing is automatically logged. Current
 static public app remains manual until real preview and anonymous production
 browser acceptance. No paid fallback or external credentials.
+
+
+## Unified priority dock / AI privacy release candidate — 26 December 2026, 23:45 ICT
+
+**Verified locally, not deployed.** Base public source `246ecdc8ef042ef848131e42894fbdc45644f652`; exact candidate runtime source manifest SHA-256 `0a5dd6f4476099b8def11a062cf3333622b0db838e9097606fae70005343969d` (canonical sorted path→digest JSON, excludes docs/tests). App shell `bb7b8c5b55c6ec0ab1a6`, SW SHA-256 `8a7d7c62b9242ef911031575beb41e7dca55a4068d387e03a2c29c0776216ac6`, 27 cached/29 generated files. Local no-network `npm run verify` passed **88 web / 36 mocked API** tests; 0 actual provider calls in candidate QA, no physical-device claim.
+
+Actual-browser Chromium 151 independent synthetic suites: 17 manual UI actions, 10 IndexedDB cross-tab checks, 6 service-worker lifecycle checks, 9 actual cold offline checks with all 6 icons decoded and no failed request paths; date/leap-day (320/390), target persistence/backward-compatible backup/conflicting-restore rejection, 48 metric viewport cases/144 pixel checks/30 special states, 15 fixed-nav cases, mock text/photo/speech through editable draft, 7 priority-dock behavior cases across 320/390/430/landscape and 320/390 at 200% with measured dock/nav padding/keyboard emulation. Direct gallery/camera native chooser events, canceled choice no new draft/assets or diary changes, selected historical date and explicit review retained, compact energy details and focus/Escape/close, no external network requests. Headless tests cannot establish physical phone camera/keyboard/launcher behavior.
+
+The first exact final cold-offline run raced an immediate visibility assertion after asynchronous repeat draft creation; added wait for the real review screen without relaxing assertions, then all nine cold-offline checks passed on the same exact shell. Earlier provisional UI test harness fixes likewise retained geometry and content assertions. All 14 integrated local gates ultimately passed.
+
+A real-browser 390px direct native gallery action was routed to the **unchanged actual strict photo validator** with mocked inference: local fresh pixel decode/re-encode/sanitize, consent, one validated upload, editable estimate, correction 225→226 kcal, exactly one local save. Separate actual restored asset test demonstrated valid outgoing JPEG recompression (~111 ms incl local mock), original stored asset unchanged; malicious synthetic corrupt DQT coding marker rejected locally before any POST. Initial marker-only stripping preserved all decoded channel samples; re-encoding the outgoing copy is intentionally a fresh lossy pixel encoding, not a claim of identical decoded pixels. Production photo must still be retested after authorized release.
+
+Actual browser microphone→record/stop→exact gateway w/ mocked Whisper metadata demonstrated automatically reported Russian language when present, low-confidence caution, retained temporary playback, explicit re-record with no automatic resend, editable correction, exactly one atomic mock reservation per explicit action and no meal save. Production service entry hard-pinned to Whisper; mismatching expected POST provider/runtime config rejects before read/reservation. Old cached browser clients without new provider header remain compatible only with the same pinned model. Real EN/RU text and synthetic EN speech passed on prior live build; RU/Thai failures/Mandarin partial remain unresolved, not a universal language claim. No new live provider calls or remote deployment undertaken for this candidate.

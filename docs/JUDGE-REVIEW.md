@@ -14,7 +14,7 @@ a Web3 requirement; any tech stack is welcome.
 | 30% | Problem and value | [Product scope](PRODUCT.md), [decision record](DECISIONS.md), 60-second README walkthrough: repeated logging friction, unknown vs zero, three useful nutrition metrics, honest recorded energy balance | Product hypothesis; no fabricated clinical outcome, market adoption or validated retention |
 | 30% | Implementation and usability | Live PWA, `npm run verify`, [acceptance](ACCEPTANCE.md), actual local drafts/storage/idempotence, media capture, responsive fixed nav, offline/backup | Browser tests use synthetic data and emulated devices; real microphone permission, browser installation and physical Health Connect still require device acceptance |
 | 20% | Innovation | Compact integrated workflow, honest coverage/provenance, independent local-first project, secure optional modality extension | Design and implementation during the event; no claim of worldwide novelty, patented technology or live AI estimation where unavailable |
-| 15% | Sustainability | No mandatory service account, runtime packages, paid inference or remote diary; offline core, versioned backup, small module map, [reproduction guide](REPRODUCIBILITY.md) | Static free-hosted demo; external paid/free plans can change. Optional provider gates must remain closed unless verified |
+| 15% | Sustainability | No mandatory service account, runtime packages, paid inference or remote diary; offline core, versioned backup, small module map, [reproduction guide](REPRODUCIBILITY.md) | Free-first local diary; optional provider allocation is finite and external plans can change. No paid fallback; typed/manual core independent. |
 | 5% | Presentation | Live demo, clear [README](../README.md), runnable arithmetic fixture and visible tested/staged/planned boundaries | No screenshots of private media, staged result represented as live, or invented user/test metrics |
 
 ## Eligibility and integrity checkpoints
@@ -53,7 +53,7 @@ software license. Project licensing remains an owner decision; see
 4. Test offline **after** confirming the shell is ready; verify export/restore
    in a fresh synthetic browser profile. Do not import real private diary files.
 5. If microphone access is available, record and stop; playback is local. The
-   public static demo must report unavailable transcription/analysis when no
+   public demo must fail closed with a local fallback when no
    provider capability is configured. A provider response may be mocked for
    testing but is not live product evidence.
 6. Clone the public repository and run `npm run verify`; optionally reproduce

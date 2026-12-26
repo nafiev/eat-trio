@@ -106,7 +106,7 @@ test('hosted voice fails closed without fallback even if direct is configured',a
  assert.equal(hosted,3);assert.equal(direct,0);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,3);
 });
 
-test('hosted Whisper exact zero-cost gated binding, autodetect, bounded WAV and text-only output',async()=>{
+test('hosted Whisper exact zero-cost gated binding, autodetect, bounded WAV and bounded metadata output',async()=>{
  const e=env();e.EATTRIO_VOICE_PROVIDER='cloudflare-whisper-v3-turbo';delete e.EATTRIO_DEEPGRAM_API_KEY;delete e.EATTRIO_DEEPGRAM_NO_AUTORECHARGE_CONFIRMED;
  let upstream=0,direct=0;const audio=wav(45);
  e.AI.run=async(model,args,opts)=>{
@@ -117,7 +117,7 @@ test('hosted Whisper exact zero-cost gated binding, autodetect, bounded WAV and 
  };
  const g=makeGateway({clock,fetchImpl:async()=>{direct++;throw Error('must not call direct');}});
  const c=await g.fetch(new Request(BASE+'/api/capabilities'),e);assert.equal((await c.json()).voiceProvider,'cloudflare-whisper-v3-turbo');
- const r=await g.fetch(req(audio),e);assert.equal(r.status,200);assert.deepEqual(await r.json(),{text:'Рис и курица.'});assert.equal(upstream,1);assert.equal(direct,0);
+ const r=await g.fetch(req(audio),e);assert.equal(r.status,200);assert.deepEqual(await r.json(),{text:'Рис и курица.',detection:{language:'ru'}});assert.equal(upstream,1);assert.equal(direct,0);
  delete e.EATTRIO_CF_WORKERS_FREE_CONFIRMED;assert.equal((await g.fetch(req(),e)).status,503);assert.equal(upstream,1);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,1);
 });
 test('hosted Whisper verified one-shot response variants; never falls through to direct',async()=>{
@@ -138,4 +138,23 @@ test('hosted Whisper invalid WAV and quota failure do not contact binding',async
  assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,0);
  e.EATTRIO_AI_QUOTA={prepare(){throw Error('private database error');}};
  assert.equal((await g.fetch(req(),e)).status,503);assert.equal(hosted,0);
+});
+
+test('Whisper returns optional sanitized detected language and low-confidence caution, never fabricated metadata',async()=>{
+ const e=env();e.EATTRIO_VOICE_PROVIDER='cloudflare-whisper-v3-turbo';let i=0;
+ const cases=[{text:'Два яйца',transcription_info:{language:'ru',language_probability:0.42},segments:[{avg_logprob:-0.8}]},{text:'Eggs',transcription_info:{language:'en',language_probability:0.96},segments:[{avg_logprob:-1.4}]},{text:'Eggs',transcription_info:{language:'<script>',language_probability:5}},{text:'Eggs',transcription_info:{language:'en',language_probability:0.93},segments:[{avg_logprob:-0.2}]}];
+ e.AI.run=async(model,body)=>{assert.equal(model,'@cf/openai/whisper-large-v3-turbo');assert.equal(body.language,undefined);return cases[i++];};
+ const g=makeGateway();const req=()=>new Request(BASE+'/api/transcribe',{method:'POST',headers:{origin:BASE,'content-type':'audio/wav','x-eattrio-consent':'voice'},body:wav()});
+ for(const expected of [{text:'Два яйца',detection:{language:'ru',needsReview:true}},{text:'Eggs',detection:{language:'en',needsReview:true}},{text:'Eggs'},{text:'Eggs',detection:{language:'en'}}]){const res=await g.fetch(req(),e);assert.equal(res.status,200);assert.deepEqual(await res.json(),expected);}
+ assert.equal(i,4);
+});
+
+
+test('production entry cannot switch voice provider after capability or reinterpret consent; cached client stays pinned',async()=>{
+ const entry=(await import('./worker-entry.mjs')).default,e=env();e.EATTRIO_VOICE_PROVIDER='cloudflare-whisper-v3-turbo';let calls=0;e.AI.run=async(model)=>{calls++;assert.equal(model,'@cf/openai/whisper-large-v3-turbo');return {text:'Eggs'};};
+ const cap=new Request(BASE+'/api/capabilities');assert.equal((await (await entry.fetch(cap,e)).json()).voiceProvider,'cloudflare-whisper-v3-turbo');
+ const pin={'X-EatTrio-Voice-Provider':'cloudflare-whisper-v3-turbo'};assert.equal((await entry.fetch(req(wav(),{'X-EatTrio-Voice-Provider':'cloudflare-nova3'}),e)).status,403);assert.equal(calls,0);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,0);
+ e.EATTRIO_VOICE_PROVIDER='cloudflare-nova3';assert.equal((await (await entry.fetch(cap,e)).json()).voiceConfigured,false);assert.equal((await entry.fetch(req(wav(),pin),e)).status,503);assert.equal((await entry.fetch(req(),e)).status,503);assert.equal(calls,0);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,0);
+ e.EATTRIO_VOICE_PROVIDER='deepgram-direct';assert.equal((await entry.fetch(req(),e)).status,503);assert.equal(calls,0);
+ e.EATTRIO_VOICE_PROVIDER='cloudflare-whisper-v3-turbo';assert.equal((await entry.fetch(req(wav(),pin),e)).status,200);assert.equal((await entry.fetch(req(),e)).status,200);assert.equal(calls,2);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,2);
 });

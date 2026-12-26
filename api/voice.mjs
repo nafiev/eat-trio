@@ -57,7 +57,21 @@ function cleanWhisper(json){
  // Never return such text as a successful transcription.
  const segments=json?.segments;
  if(Array.isArray(segments)&&segments.length>0&&segments.every(x=>typeof x?.no_speech_prob==='number'&&Number.isFinite(x.no_speech_prob)&&x.no_speech_prob>0.6))throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
- return cleanText(json?.text);
+ const result=cleanText(json?.text),info=json?.transcription_info;
+ // The schema exposes language and language_probability and segment metadata.
+ // These are provider-reported signals, not calibrated transcript accuracy.
+ // Omit missing or malformed metadata rather than inventing a confidence score.
+ const language=typeof info?.language==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8}){0,2}$/.test(info.language)?info.language:null;
+ const probability=typeof info?.language_probability==='number'&&Number.isFinite(info.language_probability)&&info.language_probability>=0&&info.language_probability<=1?info.language_probability:null;
+ const weakSegment=Array.isArray(segments)&&segments.some(x=>
+  typeof x?.avg_logprob==='number'&&Number.isFinite(x.avg_logprob)&&x.avg_logprob< -1 ||
+  typeof x?.compression_ratio==='number'&&Number.isFinite(x.compression_ratio)&&x.compression_ratio>2.4 ||
+  typeof x?.no_speech_prob==='number'&&Number.isFinite(x.no_speech_prob)&&x.no_speech_prob>0.6&&x.no_speech_prob<=1);
+ // 0.70 is a conservative product warning threshold for language detection,
+ // not an estimate of word correctness. The user always reviews/edit manually.
+ const needsReview=probability!==null&&probability<0.70||weakSegment;
+ if(language!==null||needsReview)result.detection={...(language?{language}:{}),...(needsReview?{needsReview:true}:{})};
+ return result;
 }
 function base64Audio(bytes){
  // Worker-compatible, bounded by MAX_WAV_BYTES before this function.

@@ -7,6 +7,8 @@ function esc(value=''){
 const glyphs={
   camera:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="m8 7 2-4h4l2 4"/><circle cx="12" cy="14" r="3"/>',
   text:'<path d="M4 5h16M4 11h16M4 17h11"/>',
+  gallery:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="16" cy="8" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
   mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8"/>',
   arrow:'<path d="m9 5 7 7-7 7"/>',
   back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
@@ -42,7 +44,7 @@ function footer(view){return nav(view);}
 function wrap(ctx,body,options={}){
   const {date,view}=ctx;
   let secondary=options.secondary??!['home','history','settings'].includes(view);
-  return `<main class="page page-${esc(view)}">${header(date,secondary,options.back||'home',view)}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
+  return `<main class="page page-${esc(view)}${view==='home'&&ctx.energyDetail?' detail-open':''}">${header(date,secondary,options.back||'home',view)}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
 }
 function dailyReason(s,date){
   if(s.count===0&&!s.complete)return 'No meals logged. A missing record is not zero intake.';
@@ -102,25 +104,27 @@ function targetVessel(s,targets,key,label){
  const value=vesselQuantity(actual);
  const actualText=actual===null?'Intake unknown':value+' '+unit;
  const targetText=p.target===null?'No target set':(ratio===null?'Target ':'of ')+vesselQuantity(p.target)+' '+unit;
- const status=ratio===null?(actual===null?'Intake unknown':p.target===null?'Logged intake':''):(partial?'≥':'')+vesselPercentage(ratio,partial)+' of target';
+ const percent=ratio===null?'':(partial?'≥':'')+vesselPercentage(ratio,partial);
+ const status=ratio===null?(actual===null?'Intake unknown':p.target===null?'Logged intake':''):percent+' of target';
  const meta=partial?'Known subtotal · partial':noMeals?'No meals logged':'';
  const excess=ratio!==null&&ratio>1?(partial?'≥':'')+'+'+vesselQuantity(actual-p.target)+' '+unit+' over target':'';
  const readable=[label,actualText,p.target===null?'No target set':'Target '+vesselQuantity(p.target)+' '+unit,ratio===null?'':status,meta,excess].filter(Boolean).join(', ');
- const contents=`<span class="vessel-label">${esc(label)}</span><strong class="vessel-value">${esc(value)}${actual===null?'':` <small>${unit}</small>`}</strong><span class="vessel-target">${esc(targetText)}</span><span class="vessel-status">${esc(status)}${meta?`<small>${esc(meta)}</small>`:''}${excess?`<small class="vessel-excess">${esc(excess)}</small>`:''}</span>`;
- return `<div class="target-vessel target-${key}" role="img" aria-label="${esc(readable)}" data-progress-state="${p.status}">
+ const actionable=key==='kcal',tag=actionable?'button':'div';
+ const contents=`<span class="vessel-label">${esc(label)}${actionable?`<span class="vessel-chevron" aria-hidden="true">›</span>`:''}</span><strong class="vessel-value">${esc(value)}${actual===null?'':` <small>${unit}</small>`}</strong><span class="vessel-target">${esc(targetText)}</span><span class="vessel-status">${percent?`<span class="vessel-percent">${esc(percent)}</span>`:esc(status)}${meta?`<small>${esc(meta)}</small>`:''}${excess?`<small class="vessel-excess">${esc(excess)}</small>`:''}</span>`;
+ return `<${tag}${actionable?' type="button"':''} class="target-vessel target-${key}"${actionable?'':' role="img"'} aria-label="${esc(readable)}"${actionable?' aria-haspopup="dialog" data-action="energy-detail" data-detail-trigger="calories"':''} data-progress-state="${p.status}">
   <svg class="vessel-clip" width="0" height="0" aria-hidden="true" focusable="false"><defs><clipPath id="target-${key}-fill" clipPathUnits="objectBoundingBox"><rect x="0" y="${1-progress}" width="1" height="${progress}"/></clipPath></defs></svg>
-  <div class="vessel-copy vessel-copy-base" aria-hidden="true">${contents}</div>
-  <div class="vessel-copy vessel-copy-fill" aria-hidden="true">${contents}</div>
- </div>`;
+  <span class="vessel-copy vessel-copy-base" aria-hidden="true">${contents}</span>
+  <span class="vessel-copy vessel-copy-fill" aria-hidden="true">${contents}</span>
+ </${tag}>`;
 }
-function quickTile(entry,kind){
+function quickTile(entry,kind,compact=false){
   const cap=kind==='favorite'?'Favorite':'Recent';
-  if(!entry)return `<div class="quick-card card empty-card"><span class="eyebrow">${cap}</span><p class="muted">${kind==='favorite'?'Save a favorite from History.':'Log a meal to repeat it here.'}</p></div>`;
+  if(!entry)return `<div class="quick-card card empty-card"><span class="eyebrow">${cap}</span><p class="muted">${kind==='favorite'?(compact?'Save from History':'Save a favorite from History.'):(compact?'No recent meals':'Log a meal to repeat it here.')}</p></div>`;
   const totals=portionTotals(entry);
   return `<div class="quick-card card"><span class="eyebrow">${cap}</span><strong class="quick-name">${esc(portionName(entry))}</strong><span class="quick-kcal">${esc(kcal(totals.kcal))}</span><button type="button" class="btn btn-primary quick-plus" ${actionAttrs('repeat',{id:entry.id,kind})} aria-label="Repeat ${esc(portionName(entry))} from ${cap.toLowerCase()}">${icon('plus')}</button></div>`;
 }
-function rollingTiles(state,date,detail=false){
-  return `<div class="rolling-grid">${[7,30].map(n=>{const r=rolling(state,date,n);const cover=`${r.covered}/${n} days covered`;return `<section class="rolling-card card" aria-label="${n} day balance"><h3 class="eyebrow">${n} days</h3><div class="rolling-amount">${r.total===null?'—':esc(fmtSigned(r.total))} ${r.total===null?'':'<small>kcal</small>'}</div><p class="muted">${esc(cover)} · ${r.covered<n?'Known subtotal':'Full-window recorded balance'}</p>${detail?`<details class="coverage"><summary>Coverage details</summary>${(r.days||[]).map(day=>`<div class="coverage-row"><button type="button" ${actionAttrs('date',{date:day.date})} class="link-button">${esc(fmtDate(day.date))}</button><span>${day.eligible?esc(fmtSigned(day.balance)+' kcal'):esc(reasonText(day.reason))}</span></div>`).join('')}</details>`:''}</section>`}).join('')}</div>`;
+function rollingTiles(state,date,detail=false,compact=false){
+  return `<div class="rolling-grid">${[7,30].map(n=>{const r=rolling(state,date,n);const cover=`${r.covered}/${n} days covered`;return `<section class="rolling-card card" aria-label="${n} day balance"><h3 class="eyebrow">${n} days</h3><div class="rolling-amount">${r.total===null?'—':esc(fmtSigned(r.total))} ${r.total===null?'':'<small>kcal</small>'}</div><p class="muted">${esc(cover)} ${compact&&r.total===null?'':'· '+(r.covered<n?'Known subtotal':'Full-window recorded balance')}</p>${detail?`<details class="coverage"><summary>Coverage details</summary>${(r.days||[]).map(day=>`<div class="coverage-row"><button type="button" ${actionAttrs('date',{date:day.date})} class="link-button">${esc(fmtDate(day.date))}</button><span>${day.eligible?esc(fmtSigned(day.balance)+' kcal'):esc(reasonText(day.reason))}</span></div>`).join('')}</details>`:''}</section>`}).join('')}</div>`;
 }
 function reasonText(reason){if(typeof reason!=='string'||!reason)return 'Not covered';const map={'incomplete':'Food log incomplete','missing':'Missing data','active':'Active only','partial':'Partial expenditure','unknown':'Unknown calories','not-complete':'Food log incomplete','no-expenditure':'No total expenditure'};return map[reason]||reason.replaceAll('-',' ');}
 function dateJump(date){
@@ -135,30 +139,47 @@ export function homeDateSelector(date,today=todayKey()){
   ${button('Today','today',{},'btn-soft','aria-label="Go to today" '+(date===today?'disabled':''))}
  </div>`;
 }
+function energySummary(s,date){
+ const ex=s.expenditure,known=s.balance!==null;
+ // If comparable expenditure is present, do not misleadingly ask for it
+ // again when the real problem is incomplete intake or historical coverage.
+ const add=(!ex||ex.type==='active'),caption=known?fmtSigned(s.balance)+' kcal':add?(ex?'Add total expenditure':'Add expenditure'):'Balance unavailable';
+ const attrs=add?'data-action="nav" data-view="expenditure"': 'data-action="energy-detail" data-detail-trigger="balance" aria-haspopup="dialog"';
+ const aria=known?balanceAria(s.balance)+', view details':add?caption:'Energy balance unavailable, view details';
+ return `<button type="button" class="energy-summary" ${attrs} aria-label="${esc(aria)}"><span>Energy balance</span><strong>${esc(caption)}</strong>${icon('arrow')}</button>`;
+}
+function energyDetail(s,date){
+ const ex=s.expenditure,src=expenditureSource(ex,date),actual=s.count===0&&!s.complete?null:knownValue(s,'kcal');
+ const known=s.balance!==null,label=known?(date===todayKey()&&ex?.coverage==='so-far'?'So far':balanceLabel(s,date)):'Balance unavailable';
+ const editText=ex?.type==='total'?'Edit expenditure':ex?'Add total expenditure':'Add expenditure';
+ return `<dialog class="energy-dialog" aria-labelledby="energy-dialog-title"><div class="energy-sheet">
+ <div class="energy-sheet-heading"><div><time datetime="${esc(date)}">${esc(fmtDate(date))}</time><h2 id="energy-dialog-title">Energy balance</h2></div><button type="button" class="btn btn-soft" data-action="close-energy-detail" aria-label="Close energy details">${icon('close')}</button></div>
+ <section class="energy-sheet-total"><h3>${esc(label)}</h3><div class="energy-sheet-value"><strong>${known?esc(fmtSigned(s.balance)):'—'}</strong>${known?'<span>kcal</span>':''}</div>${known?'':`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`}</section>
+ <dl class="energy-sheet-rows"><div><dt>${s.unknown.kcal>0?'Known subtotal':'Intake'}</dt><dd>${actual===null?'Unknown':esc(vesselQuantity(actual))+' kcal'}</dd>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:''}</div><div><dt>Total expenditure</dt><dd>${ex?.type==='total'?esc(number(ex.kcal))+' kcal':'Unavailable'}</dd>${ex?.type==='active'?'<small>Active only · '+esc(kcal(ex.kcal))+'</small>':''}</div></dl>
+ <p class="energy-sheet-source">${esc(src.detail)}</p>
+ ${button(editText,'nav',{view:'expenditure'},'btn-primary','aria-label="'+esc(editText)+'"')}
+ </div></dialog>`;
+}
+function actionDock(){
+ return `<section class="action-dock" aria-label="Add food"><div class="action-dock-inner">${[['text','Text','text'],['voice','Voice','mic'],['gallery','Gallery','gallery'],['camera','Camera','camera']].map(([mode,label,glyph])=>`<button type="button" class="btn dock-${mode}" data-dock-action="${mode}" ${mode==='gallery'||mode==='camera'?actionAttrs('direct-photo',{source:mode}):actionAttrs('capture',{mode})}>${icon(glyph)}<span>${label}</span></button>`).join('')}</div></section>`;
+}
 function home(ctx){
-  const {state,date,targets}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
+  const {state,date,targets}=ctx;const s=daySummary(state,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
   return wrap(ctx,`
     ${homeDateSelector(date)}
     <section class="intake-targets" aria-labelledby="intake-targets-title">
-      <h1 class="eyebrow" id="intake-targets-title">Intake targets</h1>
+      <h1 class="sr-only" id="intake-targets-title">Intake targets</h1>
       <div class="vessel-grid">${[['kcal','Calories'],['protein','Protein'],['fiber','Fiber']].map(([key,label])=>targetVessel(s,targets,key,label)).join('')}</div>
     </section>
-    <section class="balance-card card" aria-label="${esc(balanceAria(s.balance))}">
-      <div class="balance-summary"><h2 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h2><div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div></div>
-      ${s.balance===null?`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`:``}
-      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known subtotal':'Intake'}</span><strong>${number(s.count===0&&!s.complete?null:knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:''}</div><div><span class="eyebrow">Expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
-      <div class="source-row balance-source"><div><div class="eyebrow">${esc(src.label)}</div><small>${esc(src.detail)}</small></div>${button('Edit','nav',{view:'expenditure'},'btn-soft','aria-label="Edit total expenditure"')}</div>
-    </section>
-    ${heading('01','Log food')}
-    <div class="capture-grid">${[['photo','Photo + note','camera','btn-gold'],['text','Text','text','btn-outline'],['voice','Voice','mic','btn-outline']].map(([mode,label,glyph,klass])=>`<button type="button" class="btn capture-button ${klass} capture-${mode}" ${actionAttrs('capture',{mode})}>${icon(glyph)}<span>${label}</span></button>`).join('')}</div>
+    ${energySummary(s,date)}
+    <section class="home-repeat" aria-label="Quick repeat"><div class="quick-grid">${quickTile(favorite,'favorite',true)}${quickTile(recent,'recent',true)}</div></section>
+    ${(favorite||recent)?`<button type="button" class="link-button all-meals" ${actionAttrs('nav',{view:'repeat'})}>More favorites &amp; recent ${icon('arrow')}</button>`:''}
     ${drafts.length?`<section class="draft-row"><div>${icon('doc')}<div><span class="eyebrow">Unfinished draft</span><strong>${esc(drafts[0].name||drafts[0].note||'Meal draft')}</strong>${drafts[0].date!==date?`<small>Draft date: ${esc(fmtDate(drafts[0].date))}</small>`:''}${drafts.length>1?`<small>${drafts.length} saved drafts</small>`:''}</div></div>${button('Resume →','resume',{id:drafts[0].id},'btn-soft')}</section>`:''}
-    ${heading('02','Quick repeat')}
-    <div class="quick-grid">${quickTile(favorite,'favorite')}${quickTile(recent,'recent')}</div>
-    ${(favorite||recent)?`<button type="button" class="link-button all-meals" ${actionAttrs('nav',{view:'repeat'})}>Browse favorites and recent meals ${icon('arrow')}</button>`:''}
-    ${heading('03','Rolling balance','Previous completed dates · recorded values')}
-    ${rollingTiles(state,date)}
-    <button type="button" class="link-button rolling-detail" ${actionAttrs('nav',{view:'rolling'})}>See daily coverage ${icon('arrow')}</button>
-    ${date===todayKey()?'<p class="muted home-note">Current day is partial · values recorded so far.</p>':''}
+    <div class="home-rolling-heading"><h2>Rolling balance</h2><p class="muted">Completed days only</p></div>
+    ${rollingTiles(state,date,false,true)}
+    <button type="button" class="link-button rolling-detail" ${actionAttrs('nav',{view:'rolling'})}>Daily coverage ${icon('arrow')}</button>
+    ${actionDock()}
+    ${ctx.energyDetail?energyDetail(s,date):''}
   `);
 }
 const navigatorOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false;
@@ -224,7 +245,7 @@ function settings(ctx){const {state}=ctx,targets=ctx.targets||EMPTY_TARGETS();re
  ${heading('01','App & backup')}
  <div class="stack">${settingRow('Install EatTrio','Add a shortcut or install from your browser','nav',{view:'install'})}${settingRow('Export diary','Download a private backup file','export',{},'doc')}${settingRow('Restore diary','Preview a backup before importing','nav',{view:'backup'},'doc')}</div>
  ${heading('02','Local storage')}
- <details class="card detail-card"><summary>Data & privacy</summary><p class="muted">Confirmed food logs, expenditure, templates, drafts and photos are stored in this browser profile. No automatic cross-device sync. Backups contain private health-related records; keep them secure. Manual use does not send records to an estimator. Only after you explicitly choose transcription or photo analysis may the selected short audio or photo and optional note be sent to Deepgram or Cloudflare Workers AI, respectively. No other diary entries are sent. These optional services may be unavailable.</p></details>
+ <details class="card detail-card"><summary>Data & privacy</summary><p class="muted">Confirmed food logs, expenditure, templates, drafts and photos are stored in this browser profile. No automatic cross-device sync. Backups contain private health-related records; keep them secure. Manual use does not send records to an estimator. Only after you explicitly consent to transcription or analysis may a selected short recording be sent to Whisper, or a selected meal description or normalized photo and optional note be sent to Gemma, both hosted by Cloudflare Workers AI. No other diary records are sent. Optional services have finite capacity and may be unavailable; recognition and estimates may be wrong.</p></details>
  <details class="card detail-card"><summary>Storage status</summary><p>${state.meals.length} food entries · ${state.drafts.length} unfinished drafts · ${state.assets.length} local assets.</p><p class="muted">Browser data is not guaranteed permanent. Storage quota, clearing site data, and eviction can affect your diary. Save a backup before changing devices.</p></details>
  <div class="card caution"><strong>Keep your own backup.</strong><p class="muted">Clearing browser data may remove your diary. Export before switching devices.</p></div>
  `,{secondary:false});}

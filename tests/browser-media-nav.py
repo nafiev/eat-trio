@@ -27,7 +27,10 @@ with sync_playwright() as p:
  assert page.locator('[data-voice-transcript]').input_value()=='Synthetic spoken oats'
  page.screenshot(path=str(out/'voice-review-320.png'),full_page=True)
  page.locator('[data-voice-transcript]').fill('Edited synthetic oats');page.get_by_role('button',name='Add transcript to description').click();assert page.locator('[data-draft-field="note"]').input_value()=='Edited synthetic oats'
- page.get_by_role('button',name='Discard draft',exact=True).click();page.locator('[data-mode="photo"]').click()
+ page.get_by_role('button',name='Discard draft',exact=True).click()
+ with page.expect_file_chooser(timeout=7000) as direct:page.locator('[data-dock-action="gallery"]').click()
+ direct.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')})
+ page.locator('[data-photo-preview] img').wait_for(timeout=10000);page.get_by_role('button',name='Replace photo').click()
  for width in (320,390,430):
   page.set_viewport_size({'width':width,'height':800});a,bbox=page.locator('.photo-choice').nth(0).bounding_box(),page.locator('.photo-choice').nth(1).bounding_box();assert abs(a['width']-bbox['width'])<1 and abs(a['height']-bbox['height'])<1;assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   if width==390:page.screenshot(path=str(out/'photo-chooser-390.png'),full_page=True)
@@ -47,8 +50,9 @@ with sync_playwright() as p:
    box=nav.bounding_box();assert abs(box['y']+box['height']-height)<2,(view,width,scale,box)
    page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)');page.wait_for_timeout(70)
    after=nav.bounding_box();assert abs(after['y']-box['y'])<2
-   last=page.locator(f'.page-{view} > :not(.bottom-nav)').last.bounding_box()
-   assert last['y']+last['height']<=after['y']+1,(view,width,scale,last,after)
+   last=page.locator(f'.page-{view} > :not(.bottom-nav):not(.action-dock)').last.bounding_box()
+   limit=page.locator('.action-dock').bounding_box()['y'] if view=='home' else after['y']
+   assert last['y']+last['height']<=limit+1,(view,width,scale,last,after)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    brand=page.locator('.brand-home');logo=brand.locator('img');logo.evaluate('(img)=>img.decode()')
    bb=brand.bounding_box();ib=logo.bounding_box();datebox=page.locator('.masthead-date').bounding_box()
@@ -79,8 +83,8 @@ with sync_playwright() as p:
    assert '450' in page.locator('[data-capture-total="kcal"]').inner_text()
    page.screenshot(path=str(out/'brand-review-390.png'),full_page=True)
   page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for()
- page.locator('[aria-label="Edit total expenditure"]').click();page.locator('#expenditure-form [name="kcal"]').fill('2000');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
- assert '950' in page.locator('.balance-card').inner_text();assert '1,050' in page.locator('.balance-card').inner_text()
+ page.locator('.energy-summary').click();page.locator('#expenditure-form [name="kcal"]').fill('2000');page.locator('#expenditure-form button[type="submit"]').click();page.locator('.page-home').wait_for()
+ assert '950' in page.locator('.target-kcal .vessel-copy-base').inner_text();assert '1,050' in page.locator('.energy-summary').inner_text()
  page.locator('.bottom-nav [data-view="history"]').click();page.locator('.meal-card').first.wait_for();page.locator('.meal-card').first.locator('[data-action="toggle-favorite"]').click();page.get_by_text('Unfavorite',exact=True).first.wait_for()
  page.evaluate('scrollTo(0,0)');page.screenshot(path=str(out/'brand-history-populated-390.png'),full_page=True)
  page.get_by_role('button',name='EatTrio — go to Today').click();page.locator('.page-home').wait_for();page.screenshot(path=str(out/'brand-home-populated-390.png'));page.screenshot(path=str(out/'brand-home-populated-full-390.png'),full_page=True)

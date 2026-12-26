@@ -1,140 +1,92 @@
-# Optional bounded AI gateway — not a prerequisite for the local diary
+# Optional bounded AI gateway
 
-The public web app never embeds provider keys and checks same-origin
-`GET /api/capabilities` before making an explicitly consented media upload.
-The currently deployed static build does **not** claim any live AI provider.
-A provider can be enabled only after its documented free/no-charge gate and
-an actual synthetic integration test.
+The manual, local-first diary works without network inference. Public Pages serves
+static assets plus `/api/*` through a service binding to a dedicated Worker.
+The browser checks same-origin `GET /api/capabilities` (no inference) before
+explicitly consented upload; configuration does not guarantee availability.
 
-## Intended routes
+## Active model policy
 
-- `POST /api/transcribe`: Deepgram Nova-3 multilingual, canonical PCM WAV mono
-  16 kHz up to 45 s. The recording is not sent until explicit consent. Fixed
-  endpoint; `mip_opt_out=true` and `redact_usage=true`; no fallback or retries.
-  No provider key in a client bundle or repository. Deepgram's promotional
-  $200 credit is finite, not a perpetual free service. Enable only after secure
-  secret placement and verified current free balance with no payment and
-  auto-recharge disabled.
-- `POST /api/analyze-photo`: exact Gemma 4 26B via Cloudflare Workers AI when
-  account's Workers Free plan is verified. Officially 10k neurons/day on Free
-  and hard fail at exhaustion; not safe to enable by assuming the account
-  plan. Only a normalized selected JPEG and optional note, after informed
-  consent. No diagnosis, no automatic logging; editable approximate estimates
-  with uncertainty and unknowns. No private uploads to a training/retention
-  fallback.
-- `GET /api/capabilities`: safe configuration booleans only, no personal data,
-  no inference. Configured does not mean a provider is currently available.
+- Text: `POST /api/analyze-text`, exactly `{text,consent:true}` and consent header,
+  up to 2,000 characters. Photo: `POST /api/analyze-photo`, selected normalized
+  baseline JPEG ≤1.5 MiB, ≤1280px on a side, optional note ≤1,200 characters.
+  The direct Workers AI binding is pinned to `@cf/google/gemma-4-26b-a4b-it`,
+  exact six-field schema, nullable approximate nutrients, item quantities and
+  explicit uncertainty. The user must review, edit and explicitly confirm.
+  The candidate strips extraneous JPEG APP/COM metadata locally (including
+  observed Chromium encoder ICC), including older outgoing draft assets. Before upload, selected local images
+  are decoded and re-encoded again from pixels; this prevents passing arbitrary
+  coding segment payloads from restored images. Independent strict server
+  validation remains unchanged (bounded structure, not a complete JPEG decoder). Existing stored diary
+  data is not rewritten. No full journal, other photo, history or expenditure
+  is sent. Photo route is configured but corrected production browser acceptance
+  remains outstanding; see `docs/STATUS.json`.
+- Speech: `POST /api/transcribe` canonical bounded mono 16kHz PCM WAV ≤45s.
+  Active direct Workers AI model `@cf/openai/whisper-large-v3-turbo`, task
+  transcribe, omitted language (automatic), VAD enabled, no prior-text conditioning.
+  No translation, mandatory language picker, automatic retry or provider fallback.
+  Candidate production Worker is source-pinned to this route; new clients name the
+  exact consented provider in `X-EatTrio-Voice-Provider` and mismatches are rejected
+  before audio read/reservation. Cached prior clients without the header remain
+  compatible only with the same pinned Whisper route.
+  A transcript is editable; a separate action is required before nutrition
+  estimation. The candidate returns optional sanitized provider-reported language
+  and low-confidence warning from documented metadata (not a word-accuracy score),
+  retains local temporary playback until use/discard/re-record, and never persists
+  raw audio in diary storage. EN synthetic production speech-to-review passed;
+  RU/Thai were misrecognized and Mandarin partial. Other languages and physical
+  microphones are not accepted simply because the model advertises multilingual ASR.
 
-## Security and cost controls
+Alternative adapters (direct Deepgram/Nova-3 and strict OpenRouter) are not the
+active production routes. They have distinct policy gates, no automatic
+fallback, and may not be enabled merely because credentials exist. No paid service
+or unlimited free capacity is promised.
 
-Mandatory separate D1 quota ledger (`schema.sql`), atomic reservation before a
-provider call, no refund on error, lifetime and UTC day caps, idempotent
-schema migration without resetting the counters. No provider call if budget
-cannot be verified. Same-origin explicit consent header prevents ordinary
-cross-site form posts; it is not an authentication mechanism, hence the
-global hard quota also applies to unauthenticated callers. Keep provider and
-Cloudflare **account-wide** no-charge guard; application quotas alone do not
-guarantee zero cost if the provider account is billable.
+## Consent, privacy and data limits
 
-Service-only Worker holds the bindings. Pages advanced mode proxy receives
-only /api/*; static offline assets remain independent. Disable Worker
-observability/body logs and any public workers.dev route, do not use external
-gateway logging or paid fallbacks. This is a staged architecture, not a claim
-of live availability. Raw media and transcripts are not stored server-side.
+Application service validates method, route, same-origin header and explicit
+consent, payload bounds, model response shape, and unchanged draft identity.
+Consent header protects ordinary cross-site form submissions, **not authentication**.
+Global D1 quota therefore applies to every caller including anonymous demo clients.
+Reserve atomically before inference and never refund on provider timeout/error.
+Per UTC day/lifetime: photo 10/50, text 20/100, voice 12/60 with at most 2,700
+seconds lifetime. Do not reset counter tables during updates. A missing/unavailable
+ledger fails closed; hard account-level Free allocation is shared across services.
+No automatic paid fallback or retry. Keep worker observability/payload logging off;
+no public standalone Worker previews/route, raw server audio, transcript storage,
+API keys in browser/source, or inference keys in chat. Local-first is not encryption
+against an unlocked device; backup files are private user-controlled records.
 
-Required runtime setup (no values in Git):
-- `EATTRIO_AI_ENABLE=1`, dedicated D1 binding `EATTRIO_AI_QUOTA`.
-- Photo: `EATTRIO_CF_WORKERS_FREE_CONFIRMED=1`, dedicated AI binding `AI`.
-- Voice: `EATTRIO_DEEPGRAM_NO_AUTORECHARGE_CONFIRMED=1` only after checking the
-  credit and no-payment/auto-recharge settings; secret
-  `EATTRIO_DEEPGRAM_API_KEY` entered directly in the dedicated service's
-  encrypted secret settings by its owner. Never request plaintext in chat.
+Only the exact service binding with current explicit Food/Voice consent may
+send data. Account owner attested Workers Free/no payment and authorized bounded
+synthetic tests; account billing API was not independently accessible. Operator
+must reverify account/payment/plan before a future enabling/deployment step. The
+10,000 daily neurons on Free reject exhaustion; paid-plan overages can be billable.
+Application caps supplement, not replace, verified account-level no-charge status.
 
-Official sources:
+## Runtime setup/readback, no secrets in Git
+
+- `EATTRIO_AI_ENABLE=1`, `EATTRIO_CF_WORKERS_FREE_CONFIRMED=1` only when confirmed,
+  direct `AI` and `EATTRIO_AI_QUOTA` D1 bindings, `EATTRIO_VOICE_PROVIDER=cloudflare-whisper-v3-turbo`.
+- `schema.sql` is additive/idempotent; preserve existing durable counters and
+  existing deployment identifiers; do not drop/reset data.
+- Pages `EATTRIO_AI_SERVICE` points to the dedicated service. No account IDs,
+  credentials or private project URLs in public source. Current release status
+  and verified rollback deployment are in `docs/STATUS.json`.
+- Local `npm run verify` runs only mock/synthetic tests and static build; it does
+  not publish, call a model or inspect private data. Real provider tests are separate,
+  explicit bounded synthetic tests. Actual results and limitations in acceptance.
+- If future release fails, preserve user IndexedDB and backup schema; revert only
+  the authorized prior compatible app/Worker revision, never reset quota or data.
+
+Observed service response metadata for the exact pinned Gemma binding included
+`@cf/google/gemma-4-26b-a4b-it-external`. The suffix has no callable schema in
+live model lookup; narrowly accepted only as exact returned metadata, not a second
+route or separately verified provider. Reject unrelated labels. Canonical model
+and standard Workers AI data policy apply; no alternative endpoint/key/fallback.
+
+Official documentation:
 - https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/
-- https://developers.cloudflare.com/workers-ai/platform/pricing/
-- https://developers.cloudflare.com/workers-ai/platform/data-usage/
-- https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
-- https://deepgram.com/pricing
-- https://developers.deepgram.com/trust-security/your-data
-- https://developers.deepgram.com/reference/speech-to-text/listen-pre-recorded
-
-All included tests use synthetic fixtures and mocked non-network providers.
-
-## Text and hosted voice extension (candidate, no live calls)
-
-- `POST /api/analyze-text`: same-origin JSON `{text,consent:true}`, header
-  `X-EatTrio-Consent:text`; up to 2,000 characters RU/EN, no other fields.
-  Same pinned Cloudflare Gemma model and strict six-key estimate as photo;
-  unknown amounts and nutrients remain explicit, user reviews before logging.
-  Dedicated text table is additive and idempotent, no old cap migration/reset.
-  20 text requests per UTC day, 100 lifetime. No refund on timeout/error.
-- Hosted voice: set `EATTRIO_VOICE_PROVIDER=cloudflare-nova3` only after actual
-  Workers Free verification, private binding and authorized RU/EN synthetic
-  voice test. Exact `@cf/deepgram/nova-3` audio raw ReadableStream plus content
-  type, `detect_language:true` (without language parameter), `mip_opt_out:true`; no direct provider secret or
-  fallback. Same existing voice reservation/canonical WAV/45-second limit.
-  HTTP model listed ZDR; free account allocation is shared, not unlimited.
-- Existing direct Deepgram route remains only with its separate previously
-  documented free-credit/no-autorecharge attestation; explicit selection
-  `deepgram-direct` (legacy configured deployments may omit selection).
-  No automatic switch between providers, even on failure.
-- Capabilities add `textConfigured` boolean and `voiceProvider` string
-  `cloudflare-nova3`, `cloudflare-whisper-v3-turbo`, `deepgram-direct` or null. Neither means inference tested.
-
-Production activation remains blocked until real account Free evidence and
-authorized deploy path, not resolved by source tests. No AI inference calls
-were made during this implementation. Hosted multilingual capability and raw
-binding parameters are documentation-confirmed, not measured on this account:
-https://developers.cloudflare.com/workers-ai/models/nova-3/
-https://developers.deepgram.com/docs/nova-3-language-prompting
-https://github.com/cloudflare/agents/blob/main/docs/agents/models.md
-
-Cloudflare Gemma photo/text now requests strict six-key JSON schema; provider conformance and RU audio auto-detection require a controlled actual preview test.
-
-
-## Whisper hosted voice candidate — explicit provider selection
-
-Set `EATTRIO_VOICE_PROVIDER=cloudflare-whisper-v3-turbo` only after the same
-account-level Workers Free verification and existing D1 quota binding.
-This selects only `@cf/openai/whisper-large-v3-turbo`, a Cloudflare-hosted
-ZDR model; no Deepgram key, external calls, automatic fallback or retries.
-The authorized explicit recording still uses canonical mono 16 kHz PCM WAV
-up to 45 seconds and reserves the existing lifetime/UTC daily voice cap before
-inference. The account's Free allocation is shared; exceeding it fails closed.
-
-Account read-only model schema verified on 26 Dec 2026:
-`GET /accounts/{account_id}/ai/models/schema?model=@cf/openai/whisper-large-v3-turbo`
-returns input `audio` as base64 string or body/contentType object; `task`
-supports transcribe, optional `language`; output requires string `text`.
-We use bounded WAV as base64, task transcribe, omit language for autodetection,
-enable VAD and disable conditioning on previous text; return only validated
-editable text. Empty/no-speech or malformed/provider failure produces a clear
-manual-entry error; no translation, exposure of diagnostics or false success.
-Unit price is $0.000513/audio minute outside free allocation; model is not
-on official paid-only list. Do not enable if Free billing evidence is absent.
-No live inference was conducted by this implementation; controlled RU and EN
-synthetic audio acceptance is required before replacing the live voice route.
-
-Sources:
 - https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://developers.cloudflare.com/workers-ai/platform/data-usage/
-
-
-### Observed Workers AI response identity
-The exact canonical model requested is still `@cf/google/gemma-4-26b-a4b-it`
-through the direct Workers AI binding. On 26 December the authorized synthetic
-diagnostic on this precise Workers AI REST endpoint returned model metadata
-`@cf/google/gemma-4-26b-a4b-it-external`. Read-only lookup of the suffixed
-model schema returned 404, while the canonical model schema succeeded.
-The canonical [model page](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/)
-lists Cloudflare-hosted and zero-data-retention; standard [Workers AI data
-usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/) and
-the account Free allocation apply to the requested direct endpoint. No AI
-Gateway, external provider key, alternate endpoint or paid fallback is
-configured. The suffix is accepted only as exact observed response metadata,
-not as a new model route or independently verified physical hosting or provider
-privacy designation. Unrelated model labels still fail closed. The static
-X-EatTrio-Model-Identity header reports only an allowlisted category; the six
-nutrition fields and no-content-log policy are unchanged.

@@ -11,9 +11,9 @@ scope and observed evidence; validate current source yourself.
 - `src/journal.js`: pure transactional draft, receipt, completion, repeat and favorite operations.
 - `src/store.js`: IndexedDB snapshot validation and bounded backup/import.
 - `src/capture.js`, `src/screens.js`, `src/app.js`: UI rendering, local media and serialized actions.
-- `src/voice.js`, `src/photo-ai.js`, `src/ai-capabilities.js`: browser media consent and optional API boundary.
+- `src/voice.js`, `src/photo-ai.js`, `src/ai-capabilities.js`, `src/jpeg.js`: browser media consent and optional API boundary.
 - `src/pwa.js`, `scripts/build.mjs`: static shell readiness, deterministic build and service worker.
-- `api/`: server-only **staged** provider code; not part of the public static build.
+- `api/`: server-only optional service-bound provider code; not part of the static assets. Current live vs local candidate evidence is explicit in `docs/STATUS.json`.
 - `tests/`: pure Node test modules and optional real-browser QA. `api/*.test.mjs` uses mocked providers.
 - Native Android lives on a separate candidate branch; it must not be confused with the web build.
 
@@ -45,13 +45,16 @@ at a user's existing diary profile.
    conflicts and never silently replaces records. Keep saved data safe on errors.
 7. Never auto-send media. Microphone audio remains transient until a distinct
    consented action; image analysis transmits only selected normalized image and
-   note. Validate capability, request/result and current draft identity. Never
+   note. Validate capability, request/result and current draft identity. Strip nonessential JPEG metadata from freshly encoded and old outgoing assets; independently validate on the server. Never
    require AI for the manual core, invent estimates, log sensitive content or
    expose provider keys.
-8. A static provider-absent response is not AI success. Keep any paid route,
+8. Auto-detected speech may be wrong. Show only provider-reported language and evidence-based caution; preserve editable transcript and playback until explicit discard/use. Never equate HTTP 200 with language accuracy.
+9. A static provider-absent response is not AI success. Keep any paid route,
    missing privacy/Free attestation and exhausted budget closed.
-9. Responsive one-hand logging, keyboard focus, fixed main nav and draft-safe
-   brand navigation are explicit acceptance requirements. Do not shrink hit
+10. Responsive one-hand logging, keyboard focus, fixed main nav/dock and draft-safe
+   brand navigation are explicit acceptance requirements. Native picker must be
+   invoked on the actual user gesture; cancel creates no new draft. Modal detail
+   must preserve selected date and return focus; do not obscure scrollable controls. Do not shrink hit
    targets or hide the final scrollable controls to fit more text.
 
 ## Change and verification policy

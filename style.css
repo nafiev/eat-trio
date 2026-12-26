@@ -367,3 +367,81 @@ fieldset .muted{font-weight:400}
 .balance-source .eyebrow{font-size:.66rem;line-height:1.2}
 .balance-source small{display:block;color:var(--secondary);font-size:.68rem;line-height:1.25;overflow-wrap:anywhere}
 .balance-source .btn{min-height:44px;max-width:none;padding:6px 11px}
+
+
+/* Owner-approved compact dashboard A. The full-height Lemon vessels still
+   share exact duplicate geometry and the original objectBoundingBox clips. */
+.page-home{gap:10px;padding-bottom:calc(var(--main-nav-height,70px) + var(--action-dock-height,72px) + 18px)}
+.page-home .intake-targets{padding:10px}
+.page-home .intake-targets>h1{margin:0}
+.page-home .vessel-copy{min-block-size:8.25rem;gap:6px;padding:9px 7px}
+.page-home .vessel-label{font-size:.77rem;display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;overflow-wrap:anywhere}
+.vessel-chevron{font-size:1.18em;font-weight:700;line-height:1;flex-shrink:0}
+.page-home .vessel-value{font-size:clamp(1.45rem,7.7vw,1.875rem);line-height:1.13;letter-spacing:-.04em}
+.page-home .vessel-value small{font-size:.41em}
+.page-home .vessel-target{font-size:.79rem;line-height:1.25}
+.page-home .vessel-status{font-size:.76rem}
+.page-home .vessel-percent{font-size:1.31rem;line-height:1.12;font-weight:700;display:block;letter-spacing:-.025em}
+button.target-vessel{appearance:none;text-align:start;font:inherit;padding:0;cursor:pointer}
+button.target-vessel:focus-visible{outline:3px solid #ffe64d;outline-offset:2px}
+.energy-summary{appearance:none;width:100%;min-height:46px;min-width:0;border-radius:10px;border:1px solid var(--control-border);background:var(--surface);color:var(--secondary);padding:7px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;align-items:center;gap:6px;font:inherit;text-align:start;cursor:pointer;overflow-wrap:anywhere}
+.energy-summary>span{font-size:.875rem;line-height:1.24}
+.energy-summary>strong{color:var(--ink);text-align:right;font-size:clamp(1rem,4.8vw,1.1875rem);line-height:1.16;min-width:0;letter-spacing:-.025em}
+.energy-summary[data-action="nav"]>strong{color:var(--deep);font-size:1rem}
+.energy-summary .ui-icon{width:16px;height:16px;color:var(--deep)}
+.home-repeat{min-width:0}
+.home-repeat .quick-card{min-height:100px;align-content:start;padding:10px 10px 8px}
+.home-repeat .quick-card .eyebrow{font-family:var(--sans);font-size:.94rem;font-weight:700;color:var(--ink);text-transform:none}
+.home-repeat .quick-card.empty-card .muted{font-size:.94rem;line-height:1.3}
+.home-repeat .quick-name{font-size:1.06rem;line-height:1.18}
+.home-repeat .quick-kcal{font-size:.93rem}
+.page-home .all-meals,.page-home .rolling-detail{font-size:1rem;min-height:44px;margin:0;gap:5px}
+.home-rolling-heading{display:grid;gap:4px;margin-top:3px}
+.home-rolling-heading h2{font-size:1.125rem;margin:0}
+.home-rolling-heading .muted{font-size:.84rem;margin:0}
+.page-home .rolling-card{min-height:82px}
+.page-home .rolling-card h3{font-family:var(--sans);font-size:.94rem;text-transform:none;font-weight:700;color:var(--secondary)}
+.page-home .rolling-card .rolling-amount{font-size:1.55rem}
+.page-home .rolling-card .muted{font-size:.79rem}
+/* Fixed action shelf is separate from (and exactly above) the measured main nav.
+   Mobile visualViewport/ResizeObserver updates reserved height including safe area. */
+.page-home>.action-dock{position:fixed;z-index:21;left:50%;bottom:var(--main-nav-height,70px);transform:translateX(-50%);width:min(100%,46rem);padding:6px clamp(14px,4.4vw,26px) 7px;background:#54269f;container-type:inline-size}
+.action-dock-inner{display:grid;grid-template-columns:minmax(44px,.68fr) minmax(44px,.75fr) minmax(44px,.89fr) minmax(44px,1.08fr);gap:6px;align-items:stretch}
+.action-dock .btn{min-width:44px;min-height:58px;padding:5px 3px;font-size:.89rem;line-height:1.12;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere;font-weight:700}
+.action-dock .btn span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.action-dock .ui-icon{width:1.5rem;height:1.5rem;flex-shrink:0;stroke-width:2}
+.action-dock .dock-text{background:#7029b9;color:#fff4d7;border:1.5px solid #e8d8f7}
+.action-dock .dock-voice{background:#d9c2f6;color:#2c1647;border-color:#d9c2f6}
+.action-dock .dock-gallery{background:#fff0b0;color:#2c1647;border-color:#fff0b0}
+.action-dock .dock-camera{background:#ffe64d;color:#2c1647;border-color:#ffe64d;font-size:.94rem}
+.action-dock .btn:focus-visible{outline:3px solid #fff4d7;outline-offset:2px}
+@container (max-width:16rem){.action-dock-inner{grid-template-columns:repeat(2,minmax(44px,1fr))}}
+.page-home.detail-open>.action-dock,.page-home.keyboard-open>.action-dock{display:none}
+.page-home.detail-open,.page-home.keyboard-open{padding-bottom:calc(var(--main-nav-height,70px) + 18px)}
+/* Native top-layer sheet makes background controls inert and supports Escape.
+   Its own scroll area keeps actions readable at large text and short screens. */
+.energy-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,46rem);max-width:none;max-height:90vh;max-height:90dvh;border:0;border-radius:20px 20px 0 0;padding:0;background:var(--surface);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+.energy-dialog::backdrop{background:#2c164760}
+.energy-sheet{display:grid;gap:12px;padding:14px 17px calc(22px + var(--safe-bottom));min-width:0}
+.energy-sheet::before{content:"";display:block;width:44px;height:4px;border-radius:4px;margin:0 auto;background:#b5a4b8}
+.energy-sheet-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.energy-sheet-heading>div{min-width:0}
+.energy-sheet-heading time{font-family:var(--mono);font-size:.79rem;color:var(--deep)}
+.energy-sheet-heading h2{font-size:clamp(1.35rem,6.4vw,1.56rem);line-height:1.2;margin:4px 0 0}
+.energy-sheet-heading>.btn{flex:0 0 44px;width:44px;height:44px;padding:6px}
+.energy-sheet-heading .ui-icon{width:1.4rem;height:1.4rem}
+.energy-sheet-total{background:var(--soft);border-radius:11px;padding:12px 14px;min-width:0}
+.energy-sheet-total h3{color:var(--deep);font-size:.94rem;font-weight:700}
+.energy-sheet-value{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;min-width:0}
+.energy-sheet-value strong{font-size:clamp(1.75rem,8.7vw,2.125rem);line-height:1.1;letter-spacing:-.035em;overflow-wrap:anywhere;max-width:100%}
+.energy-sheet-value span{font-size:1rem;font-weight:700}
+.energy-sheet .balance-reason{font-size:.88rem;color:var(--secondary);margin:5px 0 0}
+.energy-sheet-rows{border:1px solid var(--control-border);border-radius:10px;padding:3px 11px;margin:0;display:grid;min-width:0}
+.energy-sheet-rows>div{padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-items:baseline;min-width:0}
+.energy-sheet-rows>div+div{border-top:1px solid var(--separator)}
+.energy-sheet-rows dt{font-size:.97rem;color:var(--secondary);overflow-wrap:anywhere}
+.energy-sheet-rows dd{font-size:1.15rem;text-align:right;font-weight:700;overflow-wrap:anywhere;margin:0}
+.energy-sheet-rows small{grid-column:1/-1;color:var(--secondary);font-size:.79rem;overflow-wrap:anywhere}
+.energy-sheet-source{color:var(--secondary);font-size:.875rem;margin:0;overflow-wrap:anywhere}
+.energy-sheet>.btn{min-height:56px;font-size:1rem;justify-content:center}
+@media(forced-colors:active){button.target-vessel:focus-visible,.action-dock .btn:focus-visible{outline-color:Highlight}.action-dock .btn{border:1px solid ButtonText}}

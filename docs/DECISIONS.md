@@ -35,7 +35,7 @@ estimate and the interface distinguishes partial data from a whole-day total.
 | Unknown, zero and coverage distinct | A missing intake or expenditure record is not evidence of zero or a complete deficit | More nuanced labels; test comprehension rather than simplifying into false precision |
 | Local-first web PWA | Cross-platform access, no account, no mandatory paid service, offline core | Browser storage may be cleared; export and restore are explicit |
 | Native health access separated | A PWA cannot acquire Android Health Connect/Apple HealthKit entitlements by installation | Independent native candidates need real platform QA and signing |
-| Optional AI behind consent and hard budgets | Faster capture is potentially valuable; health-related media should not be sent automatically or incur hidden costs | No live provider is claimed while account/credential/Free gates are unverified |
+| Optional AI behind consent and hard budgets | Faster capture is potentially valuable; health-related media should not be sent automatically or incur hidden costs | Live optional route is operator-attested Free, bounded and evaluated with synthetic fixtures; no claim of availability beyond observed tests or universal recognition. Manual remains independent. |
 | Small modules and deterministic build | Reproducible test, repair and handoff without a managed runtime or account | Optional browser QA requires a separate test environment |
 
 ## Formative test and iteration

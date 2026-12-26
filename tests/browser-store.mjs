@@ -6,10 +6,10 @@ import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
-const source=await readFile(new URL('../src/store.js',import.meta.url));
-const capture=await readFile(new URL('../src/capture.js',import.meta.url));
+// Serve the exact storage module and its current explicit dependencies.
+const modules=Object.fromEntries(await Promise.all(['store.js','capture.js','targets.js','jpeg.js'].map(async file=>['/'+file,await readFile(new URL('../src/'+file,import.meta.url))])));
 const server=createServer((req,res)=>{
-  if(req.url==='/store.js'||req.url==='/capture.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(req.url==='/store.js'?source:capture);}
+  if(Object.hasOwn(modules,req.url)){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});res.end(modules[req.url]);}
   else if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end('<!doctype html><title>EatTrio synthetic storage test</title>');}
   else {res.writeHead(404);res.end();}
 });

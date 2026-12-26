@@ -3,7 +3,7 @@
 **3 key nutrition metrics for longevity**  
 Calories · Protein · Fiber
 
-[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51954109898) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
+[Try the live PWA →](https://eat-trio.pages.dev/) · [Hosted verification ✓](https://github.com/nafiev/eat-trio/actions/runs/51963013182) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
 
 ## Why EatTrio?
 
@@ -20,11 +20,13 @@ A local-first, mobile-first prototype for the **Longevity track** at ETHChiangma
 | Live | Recorded energy balance, manual total vs active expenditure, date/time and coverage, incomplete-day-aware 7/30-day summaries |
 | Live | Fixed navigation, keyboard-accessible controls, durable drafts, offline shell after initial load, versioned backup and conflict-safe restore |
 | Live | Compact date navigation; optional personal calorie intake, protein and fiber comparison targets, selected-day progress, local v1/v2-compatible backup restore (not medical recommendations) |
-| Staged / not active | Opt-in Gemma photo and plain-language text estimates, plus hosted Whisper large-v3-turbo transcription of recorded audio; a single Cloudflare-hosted candidate avoids separate provider keys; real synthetic preview verified for speech and selected text results; static production does not call inference until deployment acceptance. |
+| Live, verified with synthetic data | Opt-in Gemma plain-language English/Russian estimates and English synthetic speech→hosted Whisper→editable transcript→estimate. |
+| Live route, unresolved acceptance | Photo estimate succeeded in a controlled preview but the public browser rejected an ICC metadata marker; the client repair is tested locally. RU/Thai synthetic speech failed; Mandarin partial. Optional service, finite quota; manual path remains independent. |
+| Local release candidate | Fixed four-action Text / Voice / Gallery / Camera dock, native picker from home without a draft on cancel, compact energy detail sheet, restored-image privacy hardening and Whisper review safeguards. Fully tested locally; not yet deployed. |
 | Native candidate | Separate Android Health Connect build and mock/policy tests passed; physical device and real health-source acceptance are pending |
 | Planned | iOS HealthKit; no native iOS build or entitlement claimed |
 
-**Recording is not transcription. A photo is not a measured portion.** Without a configured, verified no-charge provider, EatTrio leaves AI estimates and transcripts unavailable rather than inventing them.
+**Recording is not transcription. A photo is not a measured portion.** Results are estimates, the user reviews and edits them, and the diary never logs automatically. Provider or quota failures preserve the draft and manual path. This checkout may be newer than the public deployment; [STATUS.json](docs/STATUS.json) distinguishes observed live behavior from local candidate tests.
 
 ## Verify locally
 
@@ -43,9 +45,9 @@ Use the public HTTPS demo on a phone. After the initial successful shell cache, 
 
 ### A 60-second synthetic demo
 
-1. Choose **Text**, enter “Oat bowl”, review 500 kcal / 30 g protein / 10 g fiber, save once.
-2. Add a second meal with 300 kcal / 15 g protein / 5 g fiber per serving; set portion to 1.5 and confirm. The diary shows **950 kcal, 52.5 g protein, 17.5 g fiber**.
-3. Edit expenditure to **2,000 total kcal so far** for the same selected date. Recorded energy balance is **−1,050 kcal** (intake minus total expenditure). Active-only expenditure does not produce a balance.
+1. Choose **Text**, enter “Oat bowl”, choose **Enter nutrition manually**, enter 500 kcal / 30 g protein / 10 g fiber, and save once.
+2. Add a second meal using manual entry with 300 kcal / 15 g protein / 5 g fiber per serving; set portion to 1.5 and confirm. The diary shows **950 kcal, 52.5 g protein, 17.5 g fiber**.
+3. Tap **Add expenditure** (or tap energy balance to open details), then enter **2,000 total kcal so far** for the same selected date. Recorded energy balance is **−1,050 kcal** (intake minus total expenditure). Active-only expenditure does not produce a balance.
 4. Open History, save a favorite, repeat it as a new draft, leave via the EatTrio brand, and resume. The draft does not change totals until confirmed.
 5. In Settings, export a versioned private backup. A restore previews duplicates/conflicts before applying any changes.
 
@@ -61,12 +63,12 @@ flowchart LR
   IDB --> D["Today, history, favorites, rolling coverage"]
   IDB --> B["User-requested backup / restore"]
   S["Static service worker"] --> A["Verified application shell only"]
-  C -. "Optional explicit consent; currently off" .-> G["Same-origin AI gateway"]
-  G -. "Staged: verified quota + provider policy" .-> P["Gemma / Deepgram"]
+  C -. "Optional explicit consent" .-> G["Same-origin AI gateway"]
+  G -. "Pinned model + finite quota" .-> P["Gemma / hosted Whisper"]
   P -. "Editable estimate / transcript only" .-> C
 ```
 
-The solid paths are the working local core. The dashed paths are optional staged integrations. No cloud diary, account or server-side health-record store. Audio is transient; a provider receives media only after explicit consent and capability verification. AI outputs, if ever enabled, are estimates and require review. [Privacy and data-flow details](docs/ARCHITECTURE.md) · [Staged gateway](api/README.md).
+The solid paths are the working local core. The dashed paths are optional consented integrations, not core dependencies. No cloud diary, account or server-side health-record store. Audio is transient; a provider receives media only after explicit consent and capability verification. AI estimates and auto-detected speech can be wrong; review is required. [Privacy and data-flow details](docs/ARCHITECTURE.md) · [Gateway and model policy](api/README.md).
 
 ## Review the repository
 

@@ -31,14 +31,14 @@ test('bounded preparation uses decoded pixels and only emits a fresh JPEG',async
  const ctx={fillRect(){},drawImage(im,x,y,w,h){draw=[im,x,y,w,h]}};
  const canvas={width:0,height:0,getContext(){return ctx},toBlob(cb,mime,q){
    encodes++;assert.equal(mime,'image/jpeg');assert.ok(q<=0.88);
-   cb(new Blob([Uint8Array.of(255,216,255,217)],{type:mime}));
+   cb(new Blob([Uint8Array.from(atob('/9j/wAALCAABAAEBAREA/9oACAEBAAA/AAH/2Q=='),c=>c.charCodeAt(0))],{type:mime}));
  }};
  const orig1=globalThis.createImageBitmap,orig2=globalThis.document;
  t.after(()=>{if(orig1===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=orig1;
   if(orig2===undefined)delete globalThis.document;else globalThis.document=orig2;});
  globalThis.createImageBitmap=async (blob,opts)=>{assert.equal(blob.type,'image/png');assert.equal(opts.imageOrientation,'from-image');return bitmap};
  globalThis.document={createElement(tag){assert.equal(tag,'canvas');return canvas}};
- assert.deepEqual(await prepareImage(img),{mime:'image/jpeg',data:'/9j/2Q=='});
+ assert.deepEqual(await prepareImage(img),{mime:'image/jpeg',data:'/9j/wAALCAABAAEBAREA/9oACAEBAAA/AAH/2Q=='});
  assert.deepEqual(draw,[bitmap,0,0,1280,960]);assert.ok(closed);assert.equal(encodes,1);
 });
 test('all capture headers use approved lockup without replacing Back control',()=>{
@@ -60,4 +60,9 @@ test('review makes AI reference portion and assumptions visible without a false 
  assert.match(h,/AI estimate assumptions/);
  assert.match(h,/source/);
  assert.match(h,/data-action="save-meal"/);
+});
+
+test('voice transcript review offers local playback, record again, automatic reported language and no mandatory language picker',()=>{
+ const h=renderCapture({...ctx,view:'capture',voiceState:{status:'review',supported:true,online:true,transcript:'Два яйца',detection:{language:'ru',needsReview:true},message:'Recognition may be inaccurate.',audioUrl:'blob:synthetic'},state:{drafts:[{...draft,mode:'voice'}],assets:[]}});
+ assert.match(h,/Detected language: Russian/);assert.match(h,/Play recorded audio locally/);assert.match(h,/Record again/);assert.match(h,/Add transcript to description/);assert.match(h,/Recognition may be inaccurate/);assert.doesNotMatch(h,/<select/);
 });

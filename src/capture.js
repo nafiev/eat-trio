@@ -1,9 +1,11 @@
+import {stripJpegMetadata,jpegBase64} from './jpeg.js';
 const MiB = 1024 * 1024;
 const MAX_INPUT = 12 * MiB;
 const MAX_OUTPUT = 1.5 * MiB;
 const MAX_EDGE = 1280;
 const VALID = ['image/jpeg', 'image/png', 'image/webp'];
-const INPUT_TYPES = VALID.join(',');
+export const PHOTO_INPUT_TYPES = VALID.join(',');
+const INPUT_TYPES = PHOTO_INPUT_TYPES;
 const e = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const mm = {kcal:['Calories','kcal'], protein:['Protein','g'], fiber:['Fiber','g']};
 const sources = {unknown:'Unknown', manual:'Manual', label:'Nutrition label', estimate:'Estimate', edited:'Edited'};
@@ -43,19 +45,21 @@ function sourceScreen(d, state) {
 function voicePanel(v={}) {
   const status=v.status||'idle',working=['requesting','recording','finalizing','transcribing'].includes(status);
   const available=v.supported===true;
+  let detected='';if(typeof v.detection?.language==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8}){0,2}$/.test(v.detection.language)){try{detected=new Intl.DisplayNames(['en'],{type:'language'}).of(v.detection.language)||v.detection.language;}catch{detected=v.detection.language;}}
   return `<section class="voice-panel" aria-label="Voice recording">
     <p class="eyebrow">Record your meal description</p>
-    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. Choose Transcribe to send it to Whisper large-v3-turbo hosted by Cloudflare Workers AI, subject to availability. Review the transcript, then choose Analyze description or enter nutrition manually. Nothing is logged until you save.</p>
+    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. Choose Transcribe to send it to Whisper large-v3-turbo hosted by Cloudflare Workers AI, subject to availability. Language is detected automatically and may be wrong. Review the transcript, then choose Analyze description or enter nutrition manually. Nothing is logged until you save.</p>
     <div class="voice-controls">${['idle','error'].includes(status)?action('Record audio','voice-record','primary',available?'':'disabled'):''}
     ${status==='requesting'?action('Cancel','voice-cancel'):''}
     ${status==='recording'?action('Stop recording','voice-stop','primary'):''}
     ${status==='finalizing'?action('Discard recording','voice-cancel'):''}
     ${status==='recorded'?action('Transcribe','voice-send','primary',v.online===false?'disabled':'')+action('Discard recording','voice-cancel'):''}
     ${status==='transcribing'?action('Cancel transcription','voice-cancel'):''}
-    ${status==='review'?action('Add transcript to description','voice-use','primary')+action('Discard transcript','voice-cancel'):''}</div>
-    ${status==='recorded'&&typeof v.audioUrl==='string'&&v.audioUrl.startsWith('blob:')?'<audio controls preload="none" src="'+e(v.audioUrl)+'" aria-label="Play recorded audio locally"></audio>':''}
+    ${status==='review'?action('Add transcript to description','voice-use','primary')+action('Record again','voice-record','secondary',available?'':'disabled')+action('Discard transcript','voice-cancel'):''}</div>
+    ${['recorded','review'].includes(status)&&typeof v.audioUrl==='string'&&v.audioUrl.startsWith('blob:')?'<audio controls preload="none" src="'+e(v.audioUrl)+'" aria-label="Play recorded audio locally"></audio>':''}
     ${status==='recording'||status==='recorded'?'<p data-voice-timer class="voice-timer">'+e(v.duration||0)+' / 45 sec</p>':''}
     <p role="status" class="muted" data-voice-status>${e(v.message||(!available?'Microphone recording is unavailable. You can type below.':v.online===false?'Offline: recording is possible; transcription requires internet.':''))}</p>
+    ${status==='review'&&detected?'<p class="muted">Detected language: '+e(detected)+' (automatic; may be incorrect).</p>':''}
     ${status==='review'?'<label class="field"><span>Review transcript</span><textarea data-voice-transcript rows="4" maxlength="2000">'+e(v.transcript)+'</textarea></label>':''}
     <p class="muted">You can always type or edit your meal description below.</p>
     </section>`;
@@ -202,9 +206,8 @@ export async function prepareImage(file) {
       c.fillStyle='#ffffff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(im,0,0,canvas.width,canvas.height);
       const out=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',[0.88,0.78,0.68][attempt%3]));
       if(out&&out.type==='image/jpeg'&&out.size<=MAX_OUTPUT){
-        const b=new Uint8Array(await out.arrayBuffer());let rawText='';
-        for(let i=0;i<b.length;i+=8192)rawText+=String.fromCharCode(...b.subarray(i,i+8192));
-        return {mime:'image/jpeg',data:btoa(rawText)};
+        const b=stripJpegMetadata(new Uint8Array(await out.arrayBuffer()));
+        return {mime:'image/jpeg',data:jpegBase64(b)};
       }
       if(attempt%3===2)factor*=0.8;
     }

@@ -24,6 +24,7 @@ render="""async ({values,goals,partial=false,empty=false,complete=false,demo=fal
  const s={version:1,meals:empty?[]:[row('m1',values),...(partial?[row('m2',[null,null,null])]:[])],drafts:[],favorites:[],expenditures:demo?[{id:'e1',date,kcal:2000,type:'total',coverage:'so-far',source:'manual',updatedAt:stamp,revision:1}]:[],days:complete?[{id:'day-'+date,date,complete:true,intentionalZero:empty,revision:1,updatedAt:stamp}]:[],assets:[],receipts:[]};
  document.querySelector('#app').innerHTML=renderScreen({state:s,date,view:'home',targets:{kcal:goals[0],protein:goals[1],fiber:goals[2]}});
  await document.fonts.ready;
+ const pg=document.querySelector('.page-home'),nav=pg.querySelector('.bottom-nav'),dock=pg.querySelector('.action-dock');pg.style.setProperty('--main-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');pg.style.setProperty('--action-dock-height',Math.ceil(dock.getBoundingClientRect().height)+'px');
 }"""
 geometry="""()=>Array.from(document.querySelectorAll('.target-vessel')).map(v=>{
  const a=v.querySelector('.vessel-copy-base'),b=v.querySelector('.vessel-copy-fill'),r=v.getBoundingClientRect(),ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
@@ -38,8 +39,9 @@ def contrast(a,b):
 def test_pixel(v,ratio,g):
  # Fixed bottom navigation is deliberately persistent. Scroll the vessel into
  # the *unoccluded* viewport before measuring pixels (especially landscape).
- v.evaluate("(e)=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
- assert v.evaluate("(e)=>{const r=e.getBoundingClientRect(),n=document.querySelector('.bottom-nav').getBoundingClientRect();return r.top>=-1&&r.bottom<=n.top+1}"),'Vessel not reachable above fixed navigation'
+ v.evaluate("(e)=>e.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})")
+ position=v.evaluate("(e)=>{const r=e.getBoundingClientRect(),n=document.querySelector('.action-dock').getBoundingClientRect();return {top:r.top,bottom:r.bottom,limit:n.top}}")
+ assert position['top']>=-1 and position['bottom']<=position['limit']+1,('Vessel not reachable above fixed navigation',position,g)
  im=Image.open(BytesIO(v.screenshot(animations='disabled'))).convert('RGB');w,h=im.size
  # At least a quarter of central columns are untouched background even when
  # text crosses the boundary. Border radius cannot influence these samples.
@@ -80,7 +82,7 @@ with sync_playwright() as p:
     assert str(pct)+'% of target' in v['label']
     assert ('over target' in v['label'])==(pct>100)
     test_pixel(page.locator('.target-vessel').nth(i),min(1,pct/100),v)
-   assert page.get_by_role('img',name=re.compile(r'^(Calories|Protein|Fiber),')).count()==3
+   assert page.get_by_role('img',name=re.compile(r'^(Protein|Fiber),')).count()==2 and page.get_by_role('button',name=re.compile(r'^Calories,')).count()==1
    checks.append([width,height,scale,pct])
    if pct==75 and width==390 and scale==1:
     v=page.locator('.target-kcal');v.screenshot(path=str(out/'crossing-75.png'))
@@ -96,11 +98,11 @@ with sync_playwright() as p:
     assert not v['overflows'] and v['same'],v
    if args.get('complete'):
     assert all(v['state']=='known' and '0% of target' in v['label'] for v in page.evaluate(geometry))
-    assert 'Enter a comparable total expenditure' in page.locator('.balance-reason').inner_text()
+    assert 'Add expenditure' in page.locator('.energy-summary').inner_text()
    elif args.get('empty'):
     assert all(v['state']=='unknown' and 'No meals logged' in v['label'] for v in page.evaluate(geometry))
   page.evaluate(render,dict(values=[950,52.5,17.5],goals=[2000,110,30],demo=True))
-  assert '−1,050' in page.locator('.balance-figure').inner_text()
+  assert '−1,050' in page.locator('.energy-summary').inner_text()
   assert page.locator('.bottom-nav [aria-current=page]').inner_text()=='Today'
   # keyboard navigation and primary capture remain visible/operable
   page.evaluate('window.scrollTo(0,0)');page.keyboard.press('Tab');assert page.evaluate("document.activeElement.tagName==='BUTTON'&&getComputedStyle(document.activeElement).outlineStyle!=='none'")

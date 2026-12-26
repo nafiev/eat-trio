@@ -3,7 +3,7 @@ import {EMPTY_TARGETS,targetsFromForm} from './targets.js';
 import {todayKey,timeNow,nowISO,newId,validDate,validateMeal,portionTotals,fmtNumber} from './domain.js';
 import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,saveExpenditure,clearExpenditure,toggleFavorite,pruneAssets,mealSignature} from './journal.js';
 import {renderScreen} from './screens.js';
-import {renderCapture,prepareImage} from './capture.js';
+import {renderCapture,prepareImage,PHOTO_INPUT_TYPES} from './capture.js';
 import {createVoiceController} from './voice.js';
 import {analyzePhoto,analyzeText} from './photo-ai.js';
 import {registerPWA,installStatus,requestInstall} from './pwa.js';
@@ -12,6 +12,7 @@ const app=document.getElementById('app');
 const captureViews=new Set(['photo-source','capture','review','draft-restore']);
 const regularViews=new Set(['home','history','rolling','repeat','expenditure','settings','install','backup']);
 let targets=EMPTY_TARGETS();
+let energyDetail=false,energyOrigin=null,directPickerContext=null,keyboardBaseline=null;
 let store,state,date=todayKey(),view='home',activeDraftId=null,notice='',backupIncoming=null,backupPreview=null;
 let pending={},pendingFor=null,pendingRevision=null,inFlightPatch=null,invalidFields=new Set(),timer=null;
 let busy=false,serial=Promise.resolve(),photoSeq=0;
@@ -101,23 +102,52 @@ function shadow(){
   return s;
 }
 let mainNavResize=null;
+function syncKeyboardDock(){
+ const page=app.querySelector('.page-home'),vv=window.visualViewport;
+ if(!page)return;
+ const field=document.activeElement,editing=!!field?.matches?.('input:not([type=file]),textarea,[contenteditable=true]');
+ const height=vv?.height??window.innerHeight,width=vv?.width??window.innerWidth;
+ const sameWidth=keyboardBaseline&&Math.abs(width-keyboardBaseline.width)<40;
+ const keyboard=editing&&((window.innerHeight-height>100)||(sameWidth&&keyboardBaseline.height-height>100));
+ page.classList.toggle('keyboard-open',Boolean(keyboard));
+}
 function measureMainNavigation(){
  mainNavResize?.disconnect();mainNavResize=null;
- const page=app.querySelector('.page-home,.page-history,.page-settings'),nav=page?.querySelector(':scope > .bottom-nav');
+ const page=app.querySelector('.page-home,.page-history,.page-settings'),nav=page?.querySelector(':scope > .bottom-nav'),dock=page?.querySelector(':scope > .action-dock');
  if(!nav)return;
- const measure=()=>{if(nav.isConnected)page.style.setProperty('--main-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');};
- measure();
- if(typeof ResizeObserver==='function'){mainNavResize=new ResizeObserver(measure);mainNavResize.observe(nav);}
+ const measure=()=>{
+  if(!nav.isConnected)return;
+  page.style.setProperty('--main-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');
+  if(dock)page.style.setProperty('--action-dock-height',Math.ceil(dock.getBoundingClientRect().height)+'px');
+ };
+ syncKeyboardDock();measure();
+ if(typeof ResizeObserver==='function'){mainNavResize=new ResizeObserver(measure);mainNavResize.observe(nav);if(dock)mainNavResize.observe(dock);}
+}
+function openEnergyDetail(origin){
+ if(view!=='home'||busy||energyDetail)return;
+ energyDetail=true;energyOrigin=origin;render({preserve:true});
+}
+function closeEnergyDetail(){
+ if(!energyDetail)return;
+ const origin=energyOrigin;
+ energyDetail=false;energyOrigin=null;render({preserve:true});
+ const trigger=[...app.querySelectorAll('[data-detail-trigger]')].find(e=>e.dataset.detailTrigger===origin);
+ trigger?.focus({preventScroll:true});
 }
 function render({preserve=false}={}){
  if(!state)return;
  const previous=document.activeElement, field=preserve?previous?.dataset?.draftField:null;
  let selection=null;try{if(field&&typeof previous.selectionStart==='number')selection=[previous.selectionStart,previous.selectionEnd];}catch{}
  const y=window.scrollY;
- const ctx={state:shadow(),targets,date,view,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),photoState:{busy:!!photoRequest,message:photoMessage}};
+ const ctx={state:shadow(),targets,date,view,energyDetail,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),photoState:{busy:!!photoRequest,message:photoMessage}};
  try{app.innerHTML=captureViews.has(view)?renderCapture(ctx):renderScreen(ctx);}
  catch(e){app.replaceChildren();const section=document.createElement('main');section.className='page';const h=document.createElement('h1');h.textContent='Review your local diary';const p=document.createElement('p');p.textContent='A display issue occurred. Saved records remain. Reopen EatTrio or export from a supported browser.';section.append(h,p);app.append(section);console.error('EatTrio render failed.');}
  measureMainNavigation();
+ const dialog=app.querySelector('.energy-dialog');
+ if(energyDetail&&dialog){
+  if(typeof dialog.showModal==='function'){dialog.showModal();dialog.querySelector('[data-action="close-energy-detail"]')?.focus({preventScroll:true});}
+  else{dialog.open=true;dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');for(const e of dialog.parentElement.children)if(e!==dialog)e.inert=true;dialog.querySelector('[data-action="close-energy-detail"]')?.focus({preventScroll:true});}
+ }
  if(preserve){window.scrollTo(0,y);if(field){const el=[...app.querySelectorAll('[data-draft-field]')].find(x=>x.dataset.draftField===field);if(el){el.focus({preventScroll:true});if(selection)try{el.setSelectionRange(...selection)}catch{}}}}
  else window.scrollTo(0,0);
  updateBusy();updateSaveStatus();
@@ -127,7 +157,7 @@ function updateSaveStatus(failure=false){
  out.textContent=failure?'Draft changes not saved. Retry before leaving.':invalidFields.size?'Correct invalid fields.':pendingFor||inFlightPatch?'Saving draft…':'Draft saved on this device.';
 }
 function updateBusy(){
- for(const el of app.querySelectorAll('[data-action="save-meal"],[data-draft-field],#expenditure-form input,#expenditure-form button[type="submit"]'))el.disabled=busy;
+ for(const el of app.querySelectorAll('[data-action="save-meal"],[data-draft-field],#expenditure-form input,#expenditure-form button[type="submit"],.action-dock button'))el.disabled=busy;
  app.setAttribute('aria-busy',busy?'true':'false');
 }
 function setNotice(text){notice=text;render({preserve:captureViews.has(view)});}
@@ -148,6 +178,8 @@ function updatePhotoPreview(prepared){
 
 function navigate(next,{push=true,keepNotice=false}={}){
  if(!regularViews.has(next)&&!captureViews.has(next))return;
+ energyDetail=false;energyOrigin=null;
+ if(next!=='home')directPickerContext=null;
  if(next!=='capture'||voiceDraftId!==activeDraftId)cancelVoice();
  if(next!=='capture'||photoRequest&&photoRequest.id!==activeDraftId)cancelPhotoAnalysis();
  if(!keepNotice)notice='';
@@ -227,28 +259,30 @@ function recoverDraft(d,showRecovery=true){
  const next=d.targetId||d.mode==='repeat'||d.name&&Object.values(d.base).some(x=>x!==null)?'review':'capture';
  lastDraftView=next;navigate(showRecovery?'draft-restore':next);
 }
-async function newDraft(mode,source=null,target=null){
+async function newDraft(mode,source=null,target=null,{directPhoto=false}={}){
  await flushPending();
  const existing=state.drafts.slice().sort(byNewest)[0];
  if(existing&&!confirmAction('An unfinished draft is saved. Start another draft and keep the previous one? Cancel to resume the saved draft.')){
-  recoverDraft(existing);return;
+  recoverDraft(existing);return null;
  }
  const id=newId(),now=nowISO();const args={id,date,time:timeNow(),mode,now,target};
  const d=source?repeatAsDraft(source,args):makeDraft(args);
  await mutate(s=>s.drafts.push(d));
  activeDraftId=id;date=d.date;invalidFields.clear();lastDraftView=source||target?'review':'capture';
- navigate(source||target?'review':mode==='photo'?'photo-source':'capture');
+ navigate(source||target?'review':mode==='photo'&&!directPhoto?'photo-source':'capture');
+ return d.id;
 }
-async function onPhoto(file){
- if(!file)return;
+async function onPhoto(file,expectedDraftId=currentDraft()?.id){
+ if(!file||!expectedDraftId)return;
  let ident,gen,seq;
  try{await run(async()=>{
   await flushPending();
-  const d=currentDraft();if(!d)throw new Error('No draft selected.');
+  const d=currentDraft();if(!d||d.id!==expectedDraftId)return;
   ident=d.id;seq=++photoSeq;age.set(ident,seq);
   await mutate(s=>{const x=s.drafts.find(q=>q.id===ident);if(!x||x.revision!==d.revision)throw new Error('Draft changed elsewhere.');x.generation++;x.revision++;x.updatedAt=nowISO();gen=x.generation;});
   lastDraftView='capture';notice='Preparing photo locally… You can type the meal details now. Keep this tab open until it is saved.';navigate('capture',{keepNotice:true});
  });}catch(e){setNotice(errorMessage(e));return;}
+ if(!ident)return;
  try{
   const prepared=await prepareImage(file);
   await run(async()=>{
@@ -264,9 +298,39 @@ async function onPhoto(file){
   });
  }catch(e){if(age.get(ident)===seq){age.delete(ident);if(activeDraftId===ident)showCaptureNotice('Photo not saved: '+errorMessage(e)+' Enter nutrition manually or choose another photo.');}}
 }
+// The two persistent native file controls outlive home re-renders caused by
+// visibility changes while the OS camera/file chooser is open. A draft is
+// created only after a real file selection, never on a cancelled chooser.
+const directPickers=new Map();
+for(const source of ['gallery','camera']){
+ const input=document.createElement('input');input.type='file';input.id='direct-'+source+'-file';
+ input.accept=PHOTO_INPUT_TYPES;input.hidden=true;if(source==='camera')input.setAttribute('capture','environment');
+ input.addEventListener('cancel',()=>{
+  if(directPickerContext?.source!==source)return;
+  directPickerContext=null;input.value='';app.querySelector('[data-dock-action="'+source+'"]')?.focus({preventScroll:true});
+ });
+ input.addEventListener('change',()=>{
+  const file=input.files?.[0],context=directPickerContext;input.value='';
+  if(context?.source!==source)return;
+  directPickerContext=null;
+  if(!file||view!=='home'||date!==context.date||energyDetail||busy)return;
+  busy=true;updateBusy();
+  run(async()=>{if(view!=='home'||date!==context.date)return null;return newDraft('photo',null,null,{directPhoto:true});})
+   .catch(e=>{setNotice(errorMessage(e));return null;})
+   .then(id=>{busy=false;updateBusy();if(id&&currentDraft()?.id===id&&view==='capture')void onPhoto(file,id);});
+ });
+ document.body.append(input);directPickers.set(source,input);
+}
+function openDirectPicker(source){
+ const input=directPickers.get(source);
+ if(busy||view!=='home'||energyDetail||!input)return;
+ directPickerContext={source,date};input.value='';
+ // Keep the native chooser call on the actual user activation stack.
+ try{input.click();}catch(e){directPickerContext=null;setNotice('Photo chooser unavailable. Try again or use text entry.');}
+}
 async function perform(action,el){
  switch(action){
- case 'nav': await flushPending();if(el.dataset.view==='home'&&!captureViews.has(view))date=todayKey();navigate(el.dataset.view);break;
+ case 'nav': await flushPending();if(el.dataset.view==='home'&&!captureViews.has(view)&&view!=='expenditure')date=todayKey();navigate(el.dataset.view);break;
  case 'today': await flushPending();activeDraftId=null;invalidFields.clear();date=todayKey();navigate('home');break;
  case 'home-date': await flushPending();if(view==='home'&&validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;render();}break;
  case 'date': await flushPending();if(validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;navigate('history');}break;
@@ -343,6 +407,9 @@ async function importFile(file){
 function onAction(el){
  if(el.tagName==='INPUT'||el.tagName==='SELECT')return;
  const action=el.dataset.action;if(!action)return;
+ if(action==='direct-photo'){openDirectPicker(el.dataset.source);return;}
+ if(action==='energy-detail'){openEnergyDetail(el.dataset.detailTrigger);return;}
+ if(action==='close-energy-detail'){closeEnergyDetail();return;}
  if(action==='analyze-photo'||action==='analyze-text'){void requestAnalysis(action==='analyze-photo'?'photo':'text');return;}
  if(action==='cancel-photo-analysis'){if(photoRequest?.applying)return;cancelPhotoAnalysis();photoMessage='Analysis cancelled. No values changed.';render({preserve:true});return;}
  if(action.startsWith('voice-')){
@@ -357,7 +424,11 @@ function onAction(el){
  if(busy)return;busy=true;updateBusy();
  run(()=>perform(action,el)).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});
 }
-app.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;if(el.tagName==='BUTTON')e.preventDefault();onAction(el);});
+app.addEventListener('cancel',e=>{if(e.target.matches?.('.energy-dialog')){e.preventDefault();closeEnergyDetail();}},true);
+app.addEventListener('click',e=>{
+ const dialog=e.target.closest?.('.energy-dialog');
+ if(dialog&&e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){closeEnergyDetail();return;}}
+ const el=e.target.closest('[data-action]');if(!el||el.disabled)return;if(el.tagName==='BUTTON')e.preventDefault();onAction(el);});
 app.addEventListener('input',e=>{const el=e.target;if(el.matches('[data-voice-transcript]')){voice.edit(el.value);return;}if(el.dataset?.draftField&&el.tagName!=='SELECT')draftInput(el);});
 app.addEventListener('change',e=>{
  const el=e.target;
@@ -367,15 +438,22 @@ app.addEventListener('change',e=>{
  if(el.id==='selected-date'){const val=el.value;if(validDate(val)&&val<=todayKey()){run(async()=>{await flushPending();date=val;render();}).catch(e=>setNotice(errorMessage(e)));}}
 });
 app.addEventListener('submit',e=>{if(e.target.id==='targets-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target),expected={...targets};busy=true;updateBusy();run(async()=>{const bundle=await store.updateTargets(targetsFromForm(values),expected);state=bundle.state;targets=bundle.targets;notice='Personal targets saved.';render({preserve:true});}).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});return;}if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
-window.addEventListener('popstate',e=>{run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
+window.addEventListener('popstate',e=>{if(energyDetail){energyDetail=false;energyOrigin=null;}run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});}else{
  if(view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});
- const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId)date=newToday;latestToday=newToday;
+ const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId&&!directPickerContext&&!energyDetail)date=newToday;latestToday=newToday;
  run(async()=>{if(!pendingFor&&store){const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
 }});
 window.addEventListener('pagehide',()=>{cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
 window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
 window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
+document.addEventListener('focusin',e=>{
+ if(view==='home'&&e.target.matches?.('input:not([type=file]),textarea,[contenteditable=true]'))keyboardBaseline={width:window.visualViewport?.width??window.innerWidth,height:window.visualViewport?.height??window.innerHeight};
+ syncKeyboardDock();
+});
+document.addEventListener('focusout',()=>queueMicrotask(()=>{if(!document.activeElement?.matches?.('input:not([type=file]),textarea,[contenteditable=true]'))keyboardBaseline=null;syncKeyboardDock();}));
+window.visualViewport?.addEventListener('resize',syncKeyboardDock);
+window.addEventListener('resize',syncKeyboardDock);
 window.addEventListener('eattrio:pwa-status',e=>{install=e.detail||installStatus();if(view==='install'||view==='settings')render({preserve:true});});
 try{
  store=await openStore();const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;history.replaceState({view:'home'},'');render();

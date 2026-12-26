@@ -1,6 +1,6 @@
 import {estimateModelIdentity} from './PHOTO_cloudflare.mjs';
 import {estimateDiagnostic} from './PHOTO_gemma.mjs';
-import {VoiceError,transcribeVoice,readBounded,voiceConfigured,voiceProvider} from './voice.mjs';
+import {VoiceError,transcribeVoice,readBounded,voiceProvider} from './voice.mjs';
 // Dedicated atomic ledger, global per provider across all browser clients/redeploys.
 // Independent lifetime cap is never silently replenished. A consumed attempt is not refunded.
 export const LIMITS=Object.freeze({voice:{daily:12,calls:60,units:2700},photo:{daily:10,calls:50,units:50},text:{daily:20,calls:100,units:100}});
@@ -30,12 +30,13 @@ function allowedOrigin(url){
  return url.protocol==='https:'&&(host==='eat-trio.pages.dev'||/^[a-z0-9-]+\.eat-trio\.pages\.dev$/.test(host))&&url.port==='';
 }
 function photoConfigured(env){return env?.EATTRIO_AI_ENABLE==='1'&&env?.EATTRIO_CF_WORKERS_FREE_CONFIRMED==='1'&&typeof env?.AI?.run==='function'&&!!env.EATTRIO_AI_QUOTA;}
-export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,clock=()=>new Date()}={}){
+export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,requiredVoiceProvider=null,clock=()=>new Date()}={}){
  return {async fetch(request,env){
   const url=new URL(request.url);
   if(!url.pathname.startsWith('/api/'))return env.ASSETS?.fetch?env.ASSETS.fetch(request):jsonResponse({error:'Not found.'},404);
   if(!allowedOrigin(url)||url.search)return jsonResponse({error:'Request not available.'},403);
-  if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:voiceConfigured(env),voiceProvider:voiceProvider(env),photoConfigured:photoConfigured(env),textConfigured:photoConfigured(env)&&typeof textHandler==='function',note:'Configured is not a guarantee of provider availability.'});
+  const selected=voiceProvider(env),effectiveVoice=requiredVoiceProvider&&selected!==requiredVoiceProvider?null:selected;
+  if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:effectiveVoice!==null,voiceProvider:effectiveVoice,photoConfigured:photoConfigured(env),textConfigured:photoConfigured(env)&&typeof textHandler==='function',note:'Configured is not a guarantee of provider availability.'});
   const kind=url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':url.pathname==='/api/analyze-text'?'text':null;
   if(!kind)return jsonResponse({error:'Not found.'},404);
   if(request.method!=='POST')return jsonResponse({error:'POST required.'},405);
@@ -44,7 +45,13 @@ export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,
   if(request.headers.get('Origin')!==url.origin||request.headers.get('X-EatTrio-Consent')!==kind)return jsonResponse({error:'Please confirm the upload inside EatTrio.'},403);
   try{
    const reserveQuota=quotaReserver(env,clock);
-   if(kind==='voice')return jsonResponse(await transcribeVoice(request,{env,reserveQuota,fetchImpl}));
+   if(kind==='voice'){
+    // The production service itself pins Whisper, so cached clients predating
+    // this header remain compatible only with the disclosed current provider.
+    if(effectiveVoice===null)throw new VoiceError('Voice transcription is not configured.',503);
+    const expected=request.headers.get('X-EatTrio-Voice-Provider');if(expected!==null&&expected!==effectiveVoice)throw new VoiceError('Voice provider no longer matches your consent. Reopen the app or type instead.',403);
+    return jsonResponse(await transcribeVoice(request,{env,reserveQuota,fetchImpl}));
+   }
    if(kind==='text'){
     if(!photoConfigured(env)||typeof textHandler!=='function')throw new VoiceError('Text analysis is not configured.',503);
     if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid text request.',400);

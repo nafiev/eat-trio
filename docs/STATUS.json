@@ -11,31 +11,36 @@
   "event": "ETHChiangmai & Longevity Hackathon 2026",
   "publicDemo": {
     "url": "https://eat-trio.pages.dev/",
-    "type": "static-pwa",
-    "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
-    "appShellVersion": "7557d9437f28b0077c92",
-    "serviceWorkerSha256": "801363f6fcec1a65a8baa7396cac4885185dde63f80753f847dad012023a3af2",
-    "deploymentId": "79bad45e-b21b-43ff-8355-967a477e33b2",
-    "verifiedAtUtc": "2026-12-26T14:07:09Z",
+    "type": "pwa-with-optional-service-bound-ai",
+    "sourceRevision": "246ecdc8ef042ef848131e42894fbdc45644f652",
+    "appShellVersion": "16c477babe8a64f57657",
+    "serviceWorkerSha256": "d68dfd463565eb0e50d0ebaa5a47092e7cc73e1f4fe4d648dcb0903ca42370ee",
+    "deploymentId": "3ed15d55-9f49-43e7-9e6b-f74fa7be102a",
+    "verifiedAtUtc": "2026-12-26T14:46Z",
     "anonymousExactAssets": {
       "matched": 27,
       "total": 27,
-      "bytes": 631767
+      "bytes": 638197
     },
-    "functionsEnabled": false,
-    "rollbackDeploymentId": "0764c3af-0ae9-4965-bafc-7b550e02aeaa"
+    "functionsEnabled": true,
+    "rollbackDeploymentId": "79bad45e-b21b-43ff-8355-967a477e33b2",
+    "providerModelIds": {
+      "textPhoto": "@cf/google/gemma-4-26b-a4b-it",
+      "voice": "@cf/openai/whisper-large-v3-turbo"
+    },
+    "availability": "Optional finite quota; configured does not imply provider or recognition success"
   },
   "verification": {
     "command": "npm run verify",
-    "sourceBaseline": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+    "sourceBaseline": "246ecdc8ef042ef848131e42894fbdc45644f652",
     "localWebUnitTests": {
-      "passed": 72,
-      "total": 72,
-      "type": "synthetic"
+      "passed": 78,
+      "total": 78,
+      "type": "synthetic exact current deployed source"
     },
     "localBackendUnitTests": {
-      "passed": 24,
-      "total": 24,
+      "passed": 34,
+      "total": 34,
       "type": "mocked and synthetic, no inference"
     },
     "browserMediaNav": {
@@ -51,22 +56,28 @@
       "environment": "exact static build, local HTTP server stopped",
       "uncachedNetworkFailureConfirmed": true,
       "localDraftRecovery": true,
-      "appShellVersion": "7557d9437f28b0077c92"
+      "appShellVersion": "7557d9437f28b0077c92",
+      "evidenceScope": "historical prior static build; final candidate measured separately"
     },
     "anonymousLiveBrowser": {
-      "status": "passed",
-      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
-      "environment": "actual Chromium mobile viewport 390px on public HTTPS",
+      "status": "partial",
+      "sourceRevision": "246ecdc8ef042ef848131e42894fbdc45644f652",
+      "environment": "actual Chromium 390px touch emulation, isolated synthetic inputs only",
       "passed": [
-        "previous/next date navigation",
-        "no Your day heading",
-        "optional target entry and reload persistence",
-        "unconfigured AI capability fails closed with no POST and draft preserved",
-        "no overflow or JavaScript errors"
+        "English and Russian plain-language actual Gemma estimates after explicit consent",
+        "edited estimate, exactly one confirmed local synthetic entry in History",
+        "English synthetic recording, automatic hosted Whisper transcription, editable transcript, actual shared Gemma estimate",
+        "manual fallback and draft preserved after photo upload HTTP 400"
+      ],
+      "failed": [
+        "actual photo request rejected before model reservation due to canvas-generated APP2 ICC metadata",
+        "synthetic Russian and Thai speech wrong language/content",
+        "synthetic Mandarin detected language but incorrectly transcribed egg preparation and negation"
       ],
       "notProven": [
-        "physical device microphone and picker",
-        "live inference"
+        "physical phone/microphone/system picker/installation",
+        "corrected live production photo path",
+        "reliable multilingual speech or clinical accuracy"
       ]
     },
     "acceptanceDocument": "docs/ACCEPTANCE.md",
@@ -86,25 +97,25 @@
         "brandNavigation": 5
       },
       "providerCalls": 0,
-      "physicalDevice": false
+      "physicalDevice": false,
+      "evidenceScope": "historical earlier source; not latest integrated candidate"
     },
     "hostedWeb": {
       "status": "passed",
-      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
-      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51958154391",
+      "sourceRevision": "246ecdc8ef042ef848131e42894fbdc45644f652",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51963013182",
       "runner": "standard ubuntu-24.04 public repository",
       "webTests": {
-        "passed": 72,
-        "total": 72
+        "passed": 78,
+        "total": 78
       },
       "backendMockTests": {
-        "passed": 24,
-        "total": 24
+        "passed": 34,
+        "total": 34
       },
-      "syntaxFailures": 0,
       "cachedAssets": 26,
       "generatedFiles": 28,
-      "appShellVersion": "7557d9437f28b0077c92",
+      "appShellVersion": "16c477babe8a64f57657",
       "providerCalls": 0,
       "artifacts": 0
     },
@@ -208,7 +219,7 @@
       ]
     },
     "lemonAiCandidate": {
-      "status": "passed-local-with-actual-preview",
+      "status": "deployed-with-partial-production-acceptance",
       "appShellVersion": "16c477babe8a64f57657",
       "webUnitTests": {
         "passed": 78,
@@ -221,11 +232,79 @@
       "heroBrowserCases": 48,
       "heroPixelChecks": 144,
       "specialMetricStates": 30,
-      "providerMode": "preview-only pending production",
+      "providerMode": "production configured; exact limitations in anonymousLiveBrowser",
       "speechModel": "@cf/openai/whisper-large-v3-turbo",
-      "speechSyntheticRuEn": "passed",
+      "speechSyntheticRuEn": "preview succeeded; production EN passed, RU failed",
       "gemmaExactSyntheticEn": "passed after observed service metadata correction",
       "physicalDevice": false
+    },
+    "priorStaticDemo": {
+      "url": "https://eat-trio.pages.dev/",
+      "type": "static-pwa",
+      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+      "appShellVersion": "7557d9437f28b0077c92",
+      "serviceWorkerSha256": "801363f6fcec1a65a8baa7396cac4885185dde63f80753f847dad012023a3af2",
+      "deploymentId": "79bad45e-b21b-43ff-8355-967a477e33b2",
+      "verifiedAtUtc": "2026-12-26T14:07:09Z",
+      "anonymousExactAssets": {
+        "matched": 27,
+        "total": 27,
+        "bytes": 631767
+      },
+      "functionsEnabled": false,
+      "rollbackDeploymentId": "0764c3af-0ae9-4965-bafc-7b550e02aeaa"
+    },
+    "priorStaticBrowser": {
+      "status": "passed",
+      "sourceRevision": "847b5a3c8621e955b2cfbae2de8f44ade4a499c3",
+      "environment": "actual Chromium mobile viewport 390px on public HTTPS",
+      "passed": [
+        "previous/next date navigation",
+        "no Your day heading",
+        "optional target entry and reload persistence",
+        "unconfigured AI capability fails closed with no POST and draft preserved",
+        "no overflow or JavaScript errors"
+      ],
+      "notProven": [
+        "physical device microphone and picker",
+        "live inference"
+      ]
+    },
+    "releaseCandidate": {
+      "status": "verified-locally-not-deployed",
+      "baseSourceRevision": "246ecdc8ef042ef848131e42894fbdc45644f652",
+      "runtimeSourceManifestSha256": "0a5dd6f4476099b8def11a062cf3333622b0db838e9097606fae70005343969d",
+      "appShellVersion": "bb7b8c5b55c6ec0ab1a6",
+      "serviceWorkerSha256": "8a7d7c62b9242ef911031575beb41e7dca55a4068d387e03a2c29c0776216ac6",
+      "webTests": 88,
+      "backendMockTests": 36,
+      "cachedAssets": 27,
+      "generatedFiles": 29,
+      "localBrowserSuites": {
+        "passed": 14,
+        "total": 14,
+        "retest": "Cold offline repeat test initial immediate visibility assertion raced asynchronous transaction; explicit wait then full cold-offline 9 checks PASS. No runtime source change."
+      },
+      "manualUiChecks": 17,
+      "actualIndexedDbChecks": 10,
+      "pwaLifecycleChecks": 6,
+      "actualColdOfflineChecks": 9,
+      "decodedIcons": 6,
+      "dateViewports": 2,
+      "targetBackupRestore": "passed",
+      "metricViewportCases": 48,
+      "metricPixelChecks": 144,
+      "metricSpecialCases": 30,
+      "fixedNavigationCases": 15,
+      "priorityDockChecks": 7,
+      "priorityDockViewportConfigurations": 6,
+      "strictLocalPhotoContract": "direct native gallery event, normalized pixel-derived upload, exact gateway validation, mocked estimate, edited save exactly once",
+      "restoredMalformedPhoto": "actual corrupt DQT synthetic image rejected locally; no POST; valid restored asset unchanged",
+      "voiceReviewContract": "actual browser MediaRecorder, mocked exact gateway and provider metadata, retained playback/explicit rerecord/editable text, no automatic POST or meal",
+      "providerCalls": 0,
+      "physicalDevice": false,
+      "deployed": false,
+      "releaseGate": "Explicitly authorized publication, compare live source/asset hashes and corrected real production photo E2E; native/system microphone and additional-language reliability pending."
     }
   },
   "features": [
@@ -246,19 +325,21 @@
     {
       "id": "photo-and-text-capture",
       "state": "live-verified",
-      "evidence": "synthetic browser file input and normalized JPEG; physical device picker pending",
+      "evidence": "Local synthetic file input and draft normalized JPEG are browser-tested; current live text succeeds, existing photo provider request rejected before inference. Candidate strips metadata, awaiting release/real retest; physical picker pending.",
       "files": [
         "src/capture.js",
         "src/app.js",
         "src/screens.js",
         "tests/capture.test.mjs",
-        "tests/browser-media-nav.py"
+        "tests/browser-media-nav.py",
+        "src/jpeg.js",
+        "tests/jpeg.test.mjs"
       ]
     },
     {
       "id": "audio-recording",
       "state": "live-browser-verified",
-      "evidence": "real browser synthetic microphone record/stop/local playback; physical mic pending; no actual transcription",
+      "evidence": "Actual production synthetic EN MediaRecorder, upload, hosted Whisper, editable text and shared Gemma estimate passed; RU/TH and partial Mandarin quality limitations. Physical mic pending.",
       "files": [
         "src/voice.js",
         "src/capture.js",
@@ -290,7 +371,7 @@
     {
       "id": "fast-navigation-and-recovery",
       "state": "live-browser-verified",
-      "evidence": "15 viewport/tab and 5 brand routes; unfinished draft recovery",
+      "evidence": "Prior live fixed-nav and brand navigation/draft flow verified; newer approved fixed capture dock and compact balance details are separate release candidate.",
       "files": [
         "src/app.js",
         "src/screens.js",
@@ -312,31 +393,36 @@
     },
     {
       "id": "gemma-photo-estimation",
-      "state": "staged-not-enabled",
-      "evidence": "strict local and browser integration with mocked model response; exact documented model; no actual provider call",
+      "state": "live-route-unaccepted",
+      "evidence": "Live service configured; controlled preview photo succeeded, but production browser photo POST returned HTTP400 on canvas ICC APP2. Initial marker-stripping fix preserved exact decoded pixels; integrated candidate also re-decodes and re-encodes selected outgoing image for restored asset privacy, validates through unchanged gateway; direct picker \u2192 mocked estimate \u2192 one edited save PASS. Corrected real production photo retest remains outstanding.",
       "files": [
         "src/photo-ai.js",
         "api/PHOTO_cloudflare.mjs",
         "api/PHOTO_cloudflare.test.mjs",
-        "api/gateway.test.mjs"
+        "api/gateway.test.mjs",
+        "src/jpeg.js",
+        "tests/jpeg.test.mjs"
       ],
       "blockers": [
-        "Cloudflare Workers Free account billing state must be verified before activation",
-        "Actual synthetic provider response and full media flow not verified"
+        "Release approval and actual corrected production browser photo-to-review test",
+        "Physical camera/gallery validation"
       ]
     },
     {
       "id": "hosted-multilingual-transcription",
-      "state": "staged-not-enabled",
-      "evidence": "actual synthetic EN/RU Whisper hosted preview semantic test passed; Nova-3 hosted RU detection failed twice, no automatic provider fallback. Actual public UI acceptance pending.",
+      "state": "live-browser-verified",
+      "evidence": "Actual synthetic EN speech-to-review works in production. Russian and Thai transcribed incorrectly; Mandarin partial. Candidate adds provider-reported detected language and low-confidence caution plus temporary playback/re-record; no automatic retry. Integrated local candidate pins actual Worker to Whisper, explicitly binds consent on new browser POST; old cached clients accepted only by the pinned provider.",
       "files": [
         "src/voice.js",
         "api/voice.mjs",
         "api/gateway.test.mjs",
-        "tests/browser-ai-flow.py"
+        "tests/browser-ai-flow.py",
+        "api/gateway.mjs",
+        "api/worker-entry.mjs"
       ],
       "blockers": [
-        "Production deployment and real anonymous browser full-flow acceptance, then physical microphone check"
+        "Reliable additional-language recognition and physical microphone acceptance",
+        "Private candidate requires approved deployment and retest"
       ]
     },
     {
@@ -362,8 +448,8 @@
     },
     {
       "id": "gemma-text-estimation",
-      "state": "staged-not-enabled",
-      "evidence": "actual synthetic preview strict same-model alias acceptance, exact EN text 255/13/4 with item basis and uncertainty; final additional RU/photo checks pending; no production AI yet",
+      "state": "live-browser-verified",
+      "evidence": "Actual production Chromium EN and RU text input, explicit consent, structured estimate and editable one-time confirmation tested with synthetic meals. Quota and provider availability finite.",
       "files": [
         "src/photo-ai.js",
         "src/capture.js",
@@ -372,7 +458,7 @@
         "tests/browser-ai-flow.py"
       ],
       "blockers": [
-        "Complete real preview and production browser acceptance"
+        "Physical device test"
       ]
     },
     {
@@ -401,13 +487,26 @@
     },
     {
       "id": "lemon-intake-vessels",
-      "state": "staged-not-enabled",
-      "evidence": "owner-approved 3 comparable intake target vessels, separate energy balance, 48 responsive percent scenarios and 144 pixel checks, 30 special metric states, forced colors and 200% reflow; current production update pending",
+      "state": "live-browser-verified",
+      "evidence": "Approved Lemon 3-vessel design in current public build; prior responsive matrix 48 cases/144 pixel tests, 30 special metric states, forced colors and 200% emulation.",
       "files": [
         "src/screens.js",
         "style.css",
         "tests/lemon-hero.test.mjs",
         "tests/browser-lemon-hero.py"
+      ]
+    },
+    {
+      "id": "priority-capture-dock-energy-details",
+      "state": "staged-not-enabled",
+      "evidence": "Unpublished owner-approved fixed Today dock with text, voice, direct native gallery/camera; compact energy balance row and accessible details sheet, selected-date and draft-safe interactions. Actual Chromium seven behavior checks and six viewport/font-scale configurations verified; no physical hardware or actual provider changes.",
+      "files": [
+        "src/screens.js",
+        "src/app.js",
+        "src/capture.js",
+        "style.css",
+        "tests/priority-dock.test.mjs",
+        "tests/browser-priority-dock.py"
       ]
     }
   ],
@@ -452,9 +551,10 @@
     "thirdPartyNotice": "THIRD_PARTY_NOTICES.md"
   },
   "nonClaims": [
-    "No clinical outcome or dietary prescription",
-    "No actual live AI result",
-    "No confirmed physical Health Connect",
+    "No clinical outcome, clinical accuracy or dietary prescription",
+    "No corrected live photo acceptance until candidate deployed and real browser retested",
+    "No universal speech recognition accuracy; synthetic EN pass, RU/TH failed, Mandarin partial",
+    "No confirmed physical app install/Health Connect",
     "No App Store/Play Store release",
     "No global novelty or adoption metric"
   ],
@@ -471,6 +571,6 @@
     "liveDeploymentVerification": "passed",
     "liveBrowser": "passed",
     "liveLockupSha256": "5fadac363516793a8a58d7799c20ce023151e041978337284f9377930d6bf8db",
-    "liveAnonymousAssetCount": 26
+    "liveAnonymousAssetCount": 27
   }
 }

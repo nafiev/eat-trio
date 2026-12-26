@@ -1,6 +1,6 @@
 # Architecture
 
-Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time service-worker generation; zero runtime dependencies, accounts or server data. No paid inference. Domain arithmetic is deterministic.
+Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time service-worker generation; zero required runtime packages/accounts for the local diary. Optional bounded provider receives only explicitly consented content, not the journal. No paid fallback. Domain arithmetic is deterministic.
 
 | Module | Responsibility |
 |---|---|
@@ -9,7 +9,8 @@ Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time servic
 | src/store.js | Atomic versioned IndexedDB snapshot, strict bounded data/image validation and additive backup conflict handling. |
 | src/capture.js | Bounded local file choice, JPEG normalization, editable photo/text/audio recording and portion review. |
 | src/voice.js / src/photo-ai.js / src/ai-capabilities.js | Transient MediaRecorder, local playback, canonical WAV conversion; explicit consent and validated optional text/photo/voice API, absent configuration fails closed. |
-| api/ | Staged server-only gateway, exact declared provider, bounded uploads, atomic D1 quota, no logs or secret in client; not part of static deployment. |
+| src/jpeg.js | Release-candidate client-side baseline JPEG metadata sanitation before storing new captures or sending an older normalized asset; strict gateway validation remains independent. |
+| api/ | Optional server-only service-bound gateway, pinned provider, bounded uploads, atomic D1 quota, no raw logs or secret in client; separate from static assets. |
 | src/screens.js | Daily dashboard, history, rolling, expenditure, repeat, settings/install/restore. |
 | src/app.js | Serialized UI actions, draft acknowledgement, photo generation and stale revision handling. |
 | src/pwa.js / scripts/build.mjs | Installation readiness, content-hashed static shell and safe waiting update. |
@@ -61,17 +62,23 @@ do not lower the subtotal by pretending to be a deficit.
 - Initial HTTPS shell download and service-worker static asset fetches are
   network operations; local diary records do not enter the service worker.
 - The browser recorder releases microphone tracks and uses a transient
-  buffer/local playback; it does not persist raw audio in diary storage.
+  buffer/local playback; it does not persist raw audio in diary storage. The
+  candidate retains temporary audio until explicit use/discard/re-record so
+  the user can compare it with the editable transcript.
   The optional transcription POST requires a distinct action and configured
   same-origin capability; no successful transcript is manufactured.
 - Photo analysis sends only the chosen normalized JPEG and optional meal note,
   after informed consent and a positive configuration check. It does not
   send the full diary, history, expenditure, favorites or other photos.
-- The public implementation is static; provider service code and quota ledger
-  are staged, not deployed. When authorized, the gateway must verify
-  account-level no-charge conditions, atomically reserve the independent
-  capped allowance, validate inputs/outputs, and return errors without
-  logging raw content or credentials. Do not use a training or paid fallback.
+- Public deployment includes a same-origin Pages service route to a dedicated
+  non-public Worker with direct Workers AI and D1. It uses an operator-attested
+  Free/no-payment condition and finite atomic quotas, validates input/output,
+  and never logs raw content or credentials. Billing metadata was not independently
+  accessible; the deployment is not an unlimited-free guarantee. Do not enable paid
+  fallback or a new route without verified policy. The candidate re-decodes/re-encodes selected outgoing photos from pixels and strips
+  nonessential ICC/APP/COM metadata; strict server validation is unchanged. This
+  also prevents arbitrary coding-segment payloads in restored assets from being
+  passed through unchanged. Existing locally saved bytes are untouched.
 - Security boundaries are enforced by local storage validation and strict
   static CSP. Local-first does not imply encryption against an unlocked or
   compromised device; privacy includes protecting device access and backups.
@@ -80,14 +87,18 @@ do not lower the subtotal by pretending to be a deficit.
 ### Optional free-gated estimate pipeline
 The text description and edited speech transcript share a pinned Gemma text
 endpoint; a photo plus optional note uses the pinned Gemma vision endpoint.
-Cloudflare-hosted Nova-3 is an independently bounded proposed transcription
-route. Each request requires explicit action and informed consent, never sends
+The selected hosted speech model is Cloudflare Workers AI
+`@cf/openai/whisper-large-v3-turbo`, with automatic detection and no translation.
+The actual production Worker entry is pinned to Whisper in the candidate; each
+new client POST explicitly names its consented provider, and old cached clients
+are accepted only by the same pinned provider. Nova-3 is not the active route. The optional response metadata is sanitized,
+not a correctness score; the user reviews text and may re-record. Each request requires explicit action and informed consent, never sends
 the journal or medical history, and must reserve a hard persistent quota
 before inference. Model estimates are nullable approximate reference portions
 and assumptions; the UI applies only to an unchanged draft and retains the
 explicit review/confirm step. Under provider failure, quota, or offline,
-manual entry and draft recovery remain intact. No live inference is claimed
-until real synthetic provider evidence exists.
+manual entry and draft recovery remain intact. See STATUS.json for actual EN/RU
+text, EN synthetic speech and known photo/additional-language acceptance gaps.
 
 
 ### Personal daily nutrition targets
@@ -101,3 +112,17 @@ goals. Unknown/partial intake is explicit; no signed energy balance is inferred
 from an intake target. A v2 backup envelope is written only when targets are
 configured; the updated reader accepts v1 and v2. V1 import does not clear
 current targets; conflicting non-null goals block the entire restore.
+
+
+### Integrated priority-capture candidate
+The Today-only fixed dock separates capture actions from bottom navigation.
+The native Gallery/Camera lists use persistent file inputs with a synchronous
+user-gesture picker invocation; cancel creates no draft or asset. Selection
+binds to the captured local date, checks stale navigation and creates an editable
+draft only after an actual file choice. Text/Voice enter the existing recoverable
+capture flow. The dock hides during an editor, focused software-keyboard viewport,
+or modal and uses measured safe-area/scroll padding. The compact Energy balance
+row and Calories entry open an accessible details sheet with the actual selected
+date, comparable total expenditure, provenance and known/unknown states. The
+user retains explicit edit/add and close/focus. No new journal schema, daily
+computation, account or automatic meal commit. See latest candidate evidence.

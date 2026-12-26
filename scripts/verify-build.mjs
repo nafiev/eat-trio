@@ -37,7 +37,7 @@ check(actual.length===expected.size&&actual.every(x=>expected.has(x)),'Unexpecte
 const status=JSON.parse(await readFile(path.join(root,'docs/STATUS.json'),'utf8'));
 check(status.schemaVersion===1&&status.product==='EatTrio'&&Array.isArray(status.features),'Invalid status document');
 const ids=new Set();
-const states=new Set(['live-verified','live-browser-verified','staged-not-enabled','candidate-compiled','planned']);
+const states=new Set(['live-verified','live-browser-verified','live-route-unaccepted','staged-not-enabled','candidate-compiled','planned']);
 for(const f of status.features){
  check(typeof f.id==='string'&&!ids.has(f.id)&&states.has(f.state)&&typeof f.evidence==='string','Invalid feature status');ids.add(f.id);
  for(const relative of f.files||[]){
