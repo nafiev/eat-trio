@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
-    "test:api": "node --test api/*.test.mjs"
+    "test:api": "node --test api/*.test.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "engines": {
     "node": ">=20"

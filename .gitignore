@@ -3,3 +3,8 @@ dist/
 .qa/
 *.log
 .env*
+
+__pycache__/
+*.pyc
+.eattrio-build-*/
+.eattrio-prior-build-*/

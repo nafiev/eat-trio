@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "product": "EatTrio",
+  "positioning": "3 key nutrition metrics for longevity",
+  "metrics": [
+    "calories",
+    "protein",
+    "fiber"
+  ],
+  "track": "Longevity",
+  "event": "ETHChiangmai & Longevity Hackathon 2026",
+  "publicDemo": {
+    "url": "https://eat-trio.pages.dev/",
+    "type": "static-pwa",
+    "sourceRevision": "ac8b02a3d8ff8b6e982ee1a78529bc50441479c2",
+    "appShellVersion": "e0fb34075e9672207ba3",
+    "serviceWorkerSha256": "bdc704c39d78160c171ae1b496edd7446b15a2214cb7d19a864e8f6d281a7954",
+    "deploymentId": "97c49627-9356-46be-bac8-ab67a33bf726",
+    "verifiedAtUtc": "2026-12-26T11:57:00Z",
+    "anonymousExactAssets": {
+      "matched": 25,
+      "total": 25,
+      "bytes": 687964
+    },
+    "functionsEnabled": false,
+    "rollbackDeploymentId": "50898066-0760-4312-8efb-4cbf4364acc1"
+  },
+  "verification": {
+    "command": "npm run verify",
+    "sourceBaseline": "ac8b02a3d8ff8b6e982ee1a78529bc50441479c2",
+    "localWebUnitTests": {
+      "passed": 60,
+      "total": 60,
+      "type": "synthetic"
+    },
+    "localBackendUnitTests": {
+      "passed": 19,
+      "total": 19,
+      "type": "mocked and synthetic, no inference"
+    },
+    "browserMediaNav": {
+      "status": "passed",
+      "environment": "Chromium desktop with mobile viewport emulation and synthetic microphone",
+      "fixedNavigationCases": 15,
+      "brandNavigationCases": 5,
+      "mediaResponseMode": "mocked",
+      "physicalDevice": false
+    },
+    "offlineColdRestart": {
+      "status": "passed",
+      "environment": "exact static build, local HTTP server stopped",
+      "uncachedNetworkFailureConfirmed": true,
+      "localDraftRecovery": true
+    },
+    "anonymousLiveBrowser": {
+      "status": "partial",
+      "passed": [
+        "HTTPS with trusted certificate",
+        "fixed navigation",
+        "brand return",
+        "synthetic microphone record and playback",
+        "provider-unavailable capability GET without media POST",
+        "equal photo chooser controls"
+      ],
+      "notProven": [
+        "physical microphone",
+        "physical file picker",
+        "live proxy-emulated navigator offline status"
+      ]
+    },
+    "acceptanceDocument": "docs/ACCEPTANCE.md",
+    "independentReproduction": {
+      "verifiedAtUtc": "2026-12-26T12:15:10Z",
+      "sourceBaseline": "ac8b02a3d8ff8b6e982ee1a78529bc50441479c2",
+      "appShellVersion": "e0fb34075e9672207ba3",
+      "suitesPassed": 5,
+      "suitesTotal": 5,
+      "actualBrowser": "Chromium 151.0.7922.34, synthetic profiles",
+      "checks": {
+        "manualUI": 17,
+        "twoTabIndexedDB": 10,
+        "syntheticShellLifecycle": 6,
+        "actualPwaColdOffline": 9,
+        "fixedNavigation": 15,
+        "brandNavigation": 5
+      },
+      "providerCalls": 0,
+      "physicalDevice": false
+    }
+  },
+  "features": [
+    {
+      "id": "local-diary",
+      "state": "live-verified",
+      "evidence": "web unit and browser scenarios",
+      "files": [
+        "src/domain.js",
+        "src/journal.js",
+        "src/store.js",
+        "src/app.js",
+        "tests/domain.test.mjs",
+        "tests/journal.test.mjs",
+        "tests/store.test.mjs"
+      ]
+    },
+    {
+      "id": "photo-and-text-capture",
+      "state": "live-verified",
+      "evidence": "synthetic browser file input and normalized JPEG; physical device picker pending",
+      "files": [
+        "src/capture.js",
+        "src/app.js",
+        "src/screens.js",
+        "tests/capture.test.mjs",
+        "tests/browser-media-nav.py"
+      ]
+    },
+    {
+      "id": "audio-recording",
+      "state": "live-browser-verified",
+      "evidence": "real browser synthetic microphone record/stop/local playback; physical mic pending; no actual transcription",
+      "files": [
+        "src/voice.js",
+        "src/capture.js",
+        "tests/voice-photo.test.mjs",
+        "tests/browser-media-nav.py"
+      ]
+    },
+    {
+      "id": "calorie-protein-fiber-and-balance",
+      "state": "live-verified",
+      "evidence": "synthetic arithmetic and active-only exclusion; missing is unknown, not zero",
+      "files": [
+        "src/domain.js",
+        "src/journal.js",
+        "src/screens.js",
+        "tests/domain.test.mjs"
+      ]
+    },
+    {
+      "id": "rolling-date-coverage",
+      "state": "live-verified",
+      "evidence": "local calendar date, 7/30 completed date coverage and known subtotal",
+      "files": [
+        "src/domain.js",
+        "src/screens.js",
+        "tests/domain.test.mjs"
+      ]
+    },
+    {
+      "id": "fast-navigation-and-recovery",
+      "state": "live-browser-verified",
+      "evidence": "15 viewport/tab and 5 brand routes; unfinished draft recovery",
+      "files": [
+        "src/app.js",
+        "src/screens.js",
+        "style.css",
+        "tests/browser-media-nav.py"
+      ]
+    },
+    {
+      "id": "offline-and-backup",
+      "state": "live-verified",
+      "evidence": "actual cold restart with server stopped; synthetic backup restore and conflict rejection",
+      "files": [
+        "src/pwa.js",
+        "scripts/build.mjs",
+        "src/store.js",
+        "tests/pwa-actual-browser.py",
+        "tests/browser-store.mjs"
+      ]
+    },
+    {
+      "id": "gemma-photo-estimation",
+      "state": "staged-not-enabled",
+      "evidence": "strict synthetic gateway tests and read-only model capability; no real model response",
+      "files": [
+        "src/photo-ai.js",
+        "api/PHOTO_cloudflare.mjs",
+        "api/PHOTO_cloudflare.test.mjs",
+        "api/gateway.test.mjs"
+      ],
+      "blockers": [
+        "Cloudflare Workers Free account billing state must be verified before activation",
+        "Actual synthetic provider response and full media flow not verified"
+      ]
+    },
+    {
+      "id": "deepgram-transcription",
+      "state": "staged-not-enabled",
+      "evidence": "strict consent, WAV and quota mock tests; no actual transcription",
+      "files": [
+        "src/voice.js",
+        "api/voice.mjs",
+        "api/gateway.test.mjs"
+      ],
+      "blockers": [
+        "Authorized dedicated encrypted provider secret absent",
+        "Current credit and no auto-recharge/payment must be verified"
+      ]
+    },
+    {
+      "id": "android-health-connect",
+      "state": "candidate-compiled",
+      "evidence": "separate public standard runner compiled debug APK, unit tests, lint, permissions and 25/25 asset integrity; no release or physical data test",
+      "branch": "candidate/android-health-connect-preflight",
+      "revision": "f16b9fda3ef3d5242c366645f64fa5331bcc40dd",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51940590974",
+      "blockers": [
+        "Dedicated durable signing and physical Health Connect / SAF QA",
+        "Latest web improvements not integrated into this exact earlier native candidate"
+      ]
+    },
+    {
+      "id": "ios-healthkit",
+      "state": "planned",
+      "evidence": "feasibility only; not built or signed",
+      "blockers": [
+        "Android acceptance",
+        "Authorized Apple build/signing environment and physical-device access"
+      ]
+    }
+  ],
+  "judging": {
+    "source": "Organizer-provided opening judging rubric; public event overview https://chiangmai.devfolio.co/overview",
+    "criteria": [
+      {
+        "id": "problem-value",
+        "weight": 30,
+        "evidence": "docs/PRODUCT.md"
+      },
+      {
+        "id": "implementation-usability",
+        "weight": 30,
+        "evidence": "docs/ACCEPTANCE.md"
+      },
+      {
+        "id": "innovation",
+        "weight": 20,
+        "evidence": "docs/ARCHITECTURE.md"
+      },
+      {
+        "id": "sustainability",
+        "weight": 15,
+        "evidence": "docs/REPRODUCIBILITY.md"
+      },
+      {
+        "id": "presentation",
+        "weight": 5,
+        "evidence": "README.md"
+      }
+    ],
+    "eligibility": [
+      "safety",
+      "informed data consent",
+      "submission integrity"
+    ],
+    "selfScore": null
+  },
+  "license": {
+    "projectWideSelected": false,
+    "thirdPartyNotice": "THIRD_PARTY_NOTICES.md"
+  },
+  "nonClaims": [
+    "No clinical outcome or dietary prescription",
+    "No actual live AI result",
+    "No confirmed physical Health Connect",
+    "No App Store/Play Store release",
+    "No global novelty or adoption metric"
+  ]
+}

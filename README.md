@@ -1,31 +1,84 @@
 # EatTrio
+
 **3 key nutrition metrics for longevity**  
 Calories · Protein · Fiber
 
-A mobile-first, local-first nutrition and recorded-energy diary. Capture a meal, review its portion and known nutrition values, confirm it once, and see an honest recorded energy balance. This is a hackathon prototype, not a medical or nutritional prescription tool.
+[Try the live PWA →](https://eat-trio.pages.dev/) · [Run the verification](#verify-locally) · [Review evidence](docs/ACCEPTANCE.md) · [Judge guide](docs/JUDGE-REVIEW.md)
 
-## Run locally
+## Why EatTrio?
 
-Requires Node.js 20+. No runtime packages, model API key or account needed.
+Daily nutrition logging introduces friction, and incomplete logs can be mistaken for measurements. EatTrio makes the next useful action obvious: record a meal, review a portion and its known values, confirm it once, and see calories, protein and fiber together. A signed energy balance appears only when comparable **total** expenditure is available. Missing data stays unknown.
 
-    npm run check
-    npm test
-    npm run test:api
-    npm run build
-    npm run serve
+A local-first, mobile-first prototype for the **Longevity track** at ETHChiangmai & Longevity Hackathon, 26–27 December 2026. It does not prescribe calorie targets or claim to extend lifespan.
 
-Open http://127.0.0.1:4173 on this computer. For phones, serve the generated dist/ directory over HTTPS. After the first successful online load, its service worker caches the versioned static app shell.
+## What actually works
 
-## Working core
+| Status | Feature |
+|---|---|
+| Live | Local text/photo meal drafts, native browser file picker, editable nutrition/portion, one-time confirmation, favorites/recent, history |
+| Live | Actual in-app microphone recording and local playback on supported secure browsers; manual entry remains available |
+| Live | Recorded energy balance, manual total vs active expenditure, date/time and coverage, incomplete-day-aware 7/30-day summaries |
+| Live | Fixed navigation, keyboard-accessible controls, durable drafts, offline shell after initial load, versioned backup and conflict-safe restore |
+| Staged / not active | Opt-in Gemma photo estimates and Deepgram speech transcription; secure free-provider gate is not configured in the public demo |
+| Native candidate | Separate Android Health Connect build and mock/policy tests passed; physical device and real health-source acceptance are pending |
+| Planned | iOS HealthKit; no native iOS build or entitlement claimed |
 
-- Calories, protein and fiber; signed balance only with comparable total expenditure.
-- Photo attachment with aligned camera/gallery chooser controls, text, actual in-app audio recording and local playback on supported secure browsers, and editable manual nutrition review.
-- Flexible reference portion, known/unknown values, confirmed meals, edit/delete, favorites, recent and recoverable local drafts.
-- Manual total or active-only expenditure with selected date, source, time and so-far/whole-day status; previous 7/30 calendar-day coverage.
-- IndexedDB, offline core after initial load, versioned local backup and safe additive restore; identical duplicates skipped, conflicts blocked.
+**Recording is not transcription. A photo is not a measured portion.** Without a configured, verified no-charge provider, EatTrio leaves AI estimates and transcripts unavailable rather than inventing them.
 
-Optional explicit-consent photo estimation and transcription interfaces are prepared, but provider calls are enabled only after the secure, verified no-charge gateway is configured. Recording and playback work locally on supported browsers; without a live gateway, transcription and AI photo estimation are unavailable and typing/manual nutrition entry remain available. The app never claims a generated transcript or estimate unless a real provider returns validated data. See [gateway setup and constraints](api/README.md). A PWA does not grant Health Connect or HealthKit entitlement. No medical outcome claim. Browser storage can be evicted; retain private backups.
+## Verify locally
 
-[Product scope](docs/PRODUCT.md) · [Architecture](docs/ARCHITECTURE.md) · [Acceptance](docs/ACCEPTANCE.md)
+Requires Node.js 20+ and no external runtime dependencies, account, API key or package installation.
 
-All tests use synthetic data. No provider keys, personal health records, server diary or third-party tracking included. Bundled Work Sans and DM Mono fonts include their original SIL OFL notices. Independently built during the event; prior planning informed requirements, no prior implementation was ported.
+```sh
+git clone https://github.com/nafiev/eat-trio.git
+cd eat-trio
+npm run verify
+npm run serve
+```
+
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The verification performs syntax checks, web and backend synthetic unit tests, a fresh static build, and byte-level verification of the content-hashed app shell. Generated output is `dist/`; backend source, tests and secrets are never included. See [reproducibility instructions](docs/REPRODUCIBILITY.md) for actual-browser QA and local offline testing.
+
+Use the public HTTPS demo on a phone. After the initial successful shell cache, the manual diary works offline. Installation and microphone support depend on the actual browser and permissions. To apply a waiting static-shell update, finish or keep your draft, close all old EatTrio windows/tabs and reopen.
+
+### A 60-second synthetic demo
+
+1. Choose **Text**, enter “Oat bowl”, review 500 kcal / 30 g protein / 10 g fiber, save once.
+2. Add a second meal with 300 kcal / 15 g protein / 5 g fiber per serving; set portion to 1.5 and confirm. The diary shows **950 kcal, 52.5 g protein, 17.5 g fiber**.
+3. Edit expenditure to **2,000 total kcal so far** for the same selected date. Recorded energy balance is **−1,050 kcal** (intake minus total expenditure). Active-only expenditure does not produce a balance.
+4. Open History, save a favorite, repeat it as a new draft, leave via the EatTrio brand, and resume. The draft does not change totals until confirmed.
+5. In Settings, export a versioned private backup. A restore previews duplicates/conflicts before applying any changes.
+
+These are invented test quantities, not dietary advice.
+
+## Architecture and privacy
+
+```mermaid
+flowchart LR
+  U["User: text / photo / audio"] --> C["Local draft + explicit review"]
+  C --> J["Journal transaction + receipt"]
+  J <--> IDB[("IndexedDB on device")]
+  IDB --> D["Today, history, favorites, rolling coverage"]
+  IDB --> B["User-requested backup / restore"]
+  S["Static service worker"] --> A["Verified application shell only"]
+  C -. "Optional explicit consent; currently off" .-> G["Same-origin AI gateway"]
+  G -. "Staged: verified quota + provider policy" .-> P["Gemma / Deepgram"]
+  P -. "Editable estimate / transcript only" .-> C
+```
+
+The solid paths are the working local core. The dashed paths are optional staged integrations. No cloud diary, account or server-side health-record store. Audio is transient; a provider receives media only after explicit consent and capability verification. AI outputs, if ever enabled, are estimates and require review. [Privacy and data-flow details](docs/ARCHITECTURE.md) · [Staged gateway](api/README.md).
+
+## Review the repository
+
+- [Product scope and non-goals](docs/PRODUCT.md)
+- [Product discovery and decision record](docs/DECISIONS.md)
+- [Module map, storage and arithmetic invariants](docs/ARCHITECTURE.md)
+- [Acceptance results and physical-test gaps](docs/ACCEPTANCE.md)
+- [Machine-readable status and evidence](docs/STATUS.json)
+- [Reproduction and browser QA](docs/REPRODUCIBILITY.md)
+- [Organizer judging criteria and evidence map](docs/JUDGE-REVIEW.md)
+- [Agent and contributor guide](AGENTS.md)
+- [Third-party notices and licensing boundaries](THIRD_PARTY_NOTICES.md)
+
+The separate [Android candidate](https://github.com/nafiev/eat-trio/tree/candidate/android-health-connect-preflight) has a successful [compile, lint and APK verification run](https://github.com/nafiev/eat-trio/actions/runs/51940590974). It is not the live PWA or a released production Android app.
+
+This repository contains independently built event code and synthetic test fixtures. Planning preceded the event; the application was implemented during it. No project-wide license has yet been selected; see the notices rather than assuming that public source grants unrestricted reuse.

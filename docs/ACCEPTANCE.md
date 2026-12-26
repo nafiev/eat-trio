@@ -29,3 +29,20 @@ Use only synthetic records.
 The owner reported misaligned native file controls and rejected keyboard-only dictation. The candidate has equal camera/gallery controls using real file inputs, actual in-app MediaRecorder controls with local playback, explicit consent and validated optional transcription/AI photo API, and durable editable meal review. Main-tab navigation is fixed within the visual viewport with measured content padding; semantic brand buttons return to Today at top and flush pending draft edits before leaving capture/review.
 
 Verified: 60/60 web units, 19/19 backend synthetic units, actual SQLite quota reservation and schema idempotence, and Chromium integration on 320/390/430 px (synthetic microphone and mocked responses). Tests covered actual recording/playback, canonical PCM WAV, capability-false without upload, explicit consent, edited transcript, nullable photo estimate, no auto-log, 15 fixed-navigation viewport/tab cases including landscape and 200% text, five brand navigation cases and capture/review draft recovery. No actual cloud model response is claimed. Physical Android microphone/file chooser and provider behavior require owner re-test. The live static release has no configured provider; no audio or photo is sent if capability is absent.
+
+## Independent reproducibility pass — 26 December 2026, 19:15 ICT
+
+Exact web shell e0fb34075e9672207ba3 rebuilt from the current source with
+unchanged static bytes and service-worker digest. The new `npm run verify`
+command passed syntax checks, 60 web unit tests, 19 backend mocked/synthetic
+unit tests, deterministic build, 24/24 cached asset and all 26 generated file
+validation (including worker and deployment headers), and evidence-file
+reference validation. No external runtime dependencies or provider calls.
+
+All five optional actual-browser suites were independently rerun on
+Chromium 151.0.7922.34 with synthetic profiles: integrated manual diary
+17/17, IndexedDB two-tab 10/10, synthetic shell lifecycle 6/6, actual PWA cold
+offline 9/9 with all six icons decoded, and media/navigation regression
+including 15/15 fixed-nav cases and 5/5 brand routes. The actual PWA test
+reported zero failed request paths. Browser media provider results are still
+mocked, physical-device and live-provider acceptance are still pending.

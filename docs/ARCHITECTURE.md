@@ -20,3 +20,58 @@ Meal entries, drafts, favorites, expenditure, day status, binary image data enco
 A manual record owns the selected local date, ID, kcal, source, updated time, revision, type total/active and coverage so-far/whole-day. A future adapter must provide normalized nullable kcal, date/interval, type total/active/resting, source identity, freshness, completeness, permission/error status and deduplication identity. Upgrade schema explicitly and retain existing manual values; choose an effective total rather than summing sources. Native-only permission gates are separate; no web-only claims.
 
 Static headers restrict network to same origin; no sensitive data or API requests enter the service worker cache, which only contains enumerated verified shell assets. Update waits for old tabs to close, no forced reload or storage clearing. Offline first visit is not possible and local browser storage is not guaranteed permanent.
+
+## Data contract (schema version 1)
+
+`src/store.js` is the source of truth for actual validation; these are the
+conceptual entities, not an additional persistent schema.
+
+| Collection | Identity and purpose | Important constraints |
+|---|---|---|
+| meals | Stable ID, local date/time, reference portion, three nullable base values with per-value provenance, revision, optional asset reference | Only confirmed meals count; no future-date confirmation; known values nonnegative and bounded |
+| drafts | Meal-shaped editable record, own ID/generation, optional edit-target ID/revision | Does not count toward intake; stale target revision or consumed receipt rejects commit |
+| favorites | Reusable template independent of day totals | Repeating creates a new editable draft, not a logged meal |
+| expenditures | One record per civil date, kcal, total/active type, so-far/whole-day coverage, manual source, revision | Unknown is absence, not a zero; active kcal is not total |
+| days | One per date, explicit completed flag, intentional-zero flag, revision | Historical incomplete dates excluded; intentional zero requires an empty completed log |
+| assets | ID, MIME, base64-encoded image, created timestamp | Signature, compressed size and dimensions validated; prepared JPEG ≤1.5 MiB and ≤1280px per side; total asset cap 25 MiB |
+| receipts | Consumed draft ID, resulting meal ID, commit timestamp | Atomic receipt and meal commit prevents duplicate confirmation |
+
+Versioned local snapshots are transactionally read/validated/updated in
+IndexedDB. A backup is a user-requested JSON export with version, count
+manifest and data, bounded by 36 MiB and record-count limits. Import
+validates references and rejects conflicting identities rather than
+silently replacing saved records. Clearing browser data can remove the
+diary; no automatic cloud backup or cross-browser synchronization is promised.
+
+## Computation
+
+Each known nutrient scales from its reference amount:
+`effective = base * amount / baseAmount`. Null propagates as unknown;
+the known subtotal and unknown count stay separate. The current-date
+recorded energy balance can compare known logged calories to an actual
+record of total expenditure. A historical whole-day balance additionally
+requires explicit intake completion and whole-day total expenditure.
+The rolling calculation uses the preceding 7 or 30 local calendar dates,
+excluding the selected reference day, with coverage count and known
+subtotal. Missing data, active-only energy and incompletely logged days
+do not lower the subtotal by pretending to be a deficit.
+
+## Network and privacy boundary
+
+- Initial HTTPS shell download and service-worker static asset fetches are
+  network operations; local diary records do not enter the service worker.
+- The browser recorder releases microphone tracks and uses a transient
+  buffer/local playback; it does not persist raw audio in diary storage.
+  The optional transcription POST requires a distinct action and configured
+  same-origin capability; no successful transcript is manufactured.
+- Photo analysis sends only the chosen normalized JPEG and optional meal note,
+  after informed consent and a positive configuration check. It does not
+  send the full diary, history, expenditure, favorites or other photos.
+- The public implementation is static; provider service code and quota ledger
+  are staged, not deployed. When authorized, the gateway must verify
+  account-level no-charge conditions, atomically reserve the independent
+  capped allowance, validate inputs/outputs, and return errors without
+  logging raw content or credentials. Do not use a training or paid fallback.
+- Security boundaries are enforced by local storage validation and strict
+  static CSP. Local-first does not imply encryption against an unlocked or
+  compromised device; privacy includes protecting device access and backups.
