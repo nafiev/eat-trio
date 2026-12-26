@@ -1,0 +1,203 @@
+import { daySummary,rolling,fmtDate,fmtNumber,fmtSigned,todayKey,portionTotals,recentMeals } from './domain.js';
+
+function esc(value=''){
+  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+const glyphs={
+  camera:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="m8 7 2-4h4l2 4"/><circle cx="12" cy="14" r="3"/>',
+  text:'<path d="M4 5h16M4 11h16M4 17h11"/>',
+  mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8"/>',
+  arrow:'<path d="m9 5 7 7-7 7"/>',
+  back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+  plus:'<path d="M12 4v16M4 12h16"/>',
+  doc:'<path d="M6 3h12v18H6zM9 7h6M9 11h6M9 15h4"/>',
+  check:'<path d="m5 12 5 5L20 7"/>',
+  empty:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'
+};
+const icon=name=>`<svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${glyphs[name]||glyphs.arrow}</svg>`;
+const actionAttrs=(action,attrs={})=>`data-action="${esc(action)}" ${Object.entries(attrs).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')}`;
+const button=(label,action,attrs={},klass='btn-outline',extra='')=>`<button type="button" class="btn ${esc(klass)}" ${actionAttrs(action,attrs)} ${extra}>${esc(label)}</button>`;
+const countOf=v=>Array.isArray(v)?v.length:(Number.isFinite(v)?v:0);
+const number=(v,d=0)=>v===null||v===undefined?'—':fmtNumber(v,d);
+const kcal=v=>v===null||v===undefined?'Unknown':`${number(v)} kcal`;
+const dayTime=(stamp)=> {const d=new Date(stamp);return typeof stamp==='string'&&Number.isFinite(d.getTime())?`${fmtDate(localDate(d.getTime()))} · ${new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d)}`:'Time not recorded';};
+const localDate=(stamp)=>{const d=new Date(stamp);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const localD=(s)=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12);};
+const titleDate=date=>new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric'}).format(localD(date));
+const portionName=entry=>entry?.name?.trim()||'Untitled meal';
+const nutrientLabel=(v,u)=>v===null||v===undefined?'Unknown':`${number(v,1)} ${u}`;
+const heading=(index,label,sub='')=>`<div class="section-heading"><h2 class="eyebrow">${esc(index)} / ${esc(label)}</h2>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>`;
+const nav=(view)=>`<nav class="bottom-nav" aria-label="Main navigation">${[['home','Today'],['history','History'],['settings','Settings']].map(([v,t])=>`<button type="button" class="btn ${view===v?'btn-primary':'btn-outline'}" ${actionAttrs('nav',{view:v})} ${view===v?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+const header=(date,secondary=false,returnView='home')=>`<header class="masthead ${secondary?'masthead-secondary':''}">${secondary?`<button type="button" class="btn btn-outline back" ${actionAttrs('nav',{view:returnView})} aria-label="Go back">${icon('back')}</button>`:''}<div class="brand">EatTrio</div><time class="masthead-date" datetime="${esc(date)}">${esc(fmtDate(date))}</time></header>`;
+const title=(text,desc='')=>`<div class="screen-header"><h1>${esc(text)}</h1>${desc?`<p class="muted">${esc(desc)}</p>`:''}</div>`;
+function notice(n){
+  if(!n)return '';
+  if(typeof n==='string')return `<div class="notice" role="status">${esc(n)}</div>`;
+  let t=n.message??n.text;
+  if(!t)return '';
+  return `<div class="notice ${n.kind==='error'||n.type==='error'?'notice-error':''}" role="${n.kind==='error'||n.type==='error'?'alert':'status'}">${esc(t)}</div>`;
+}
+function footer(view){return nav(view);}
+function wrap(ctx,body,options={}){
+  const {date,view}=ctx;
+  let secondary=options.secondary??!['home','history','settings'].includes(view);
+  return `<main class="page page-${esc(view)}">${header(date,secondary,options.back||'home')}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
+}
+function dailyReason(s,date){
+  if(s.count===0&&!(s.complete&&s.eligible))return 'No meals logged. A missing record is not zero intake.';
+  if(s.unknown.kcal>0)return 'Some meals have unknown calories.';
+  if(!s.expenditure)return 'Enter a comparable total expenditure.';
+  if(s.expenditure.type==='active')return 'Active energy is not total expenditure.';
+  if(date!==todayKey()&&s.expenditure.coverage!=='whole-day')return 'The saved expenditure covers only part of this day.';
+  if(date!==todayKey()&&!s.complete)return 'Mark the historical food log complete to compare the full day.';
+  return 'No comparable intake and expenditure pair.';
+}
+function balanceLabel(s,date){
+  if(s.balance===null)return 'Recorded energy balance';
+  if(date===todayKey()&&s.expenditure?.coverage==='so-far')return 'Energy balance so far';
+  if(date===todayKey()&&s.expenditure?.coverage==='whole-day')return 'Balance vs. whole-day estimate';
+  return 'Recorded energy balance';
+}
+function balanceAria(value){
+  if(value===null||value===undefined)return 'Energy balance unavailable';
+  const sign=value<0?'negative':value>0?'positive':'zero';
+  return `Energy balance, ${sign} ${number(Math.abs(value))} kilocalories`;
+}
+function intakeLabel(s,metric){const u=s.unknown[metric]||0;return u>0?`Known subtotal · ${Math.max(0,s.count-u)} of ${s.count} entries`:s.count===0?'No meals logged':'Logged intake';}
+function expenditureSource(e,date){
+  if(!e)return {label:'Total unavailable',detail:`${fmtDate(date)} · No expenditure entered`};
+  return {label:e.type==='active'?'Active only · Total unavailable':date===todayKey()&&e.coverage==='whole-day'?'Total expenditure · whole-day estimate':'Total expenditure',detail:`Manual · ${dayTime(e.updatedAt)} · ${e.coverage==='so-far'?'So far':date===todayKey()?'Whole-day estimate':'Whole day'}${e.type==='active'?' · '+kcal(e.kcal):''}`};
+}
+function knownValue(s,key){return s.count>0&&s.unknown[key]===s.count?null:s.intake[key];}
+function macroTile(s,key,label,klass){
+  const val=knownValue(s,key),meta=intakeLabel(s,key);
+  return `<section class="macro-tile ${klass}" aria-label="${esc(label)}"><h3 class="eyebrow">${esc(label)}</h3><strong class="macro-value">${number(val,1)} <span>g</span></strong><span class="macro-caption">${esc(meta)}</span></section>`;
+}
+function quickTile(entry,kind){
+  const cap=kind==='favorite'?'Favorite':'Recent';
+  if(!entry)return `<div class="quick-card card empty-card"><span class="eyebrow">${cap}</span><p class="muted">${kind==='favorite'?'Save a favorite from History.':'Log a meal to repeat it here.'}</p></div>`;
+  const totals=portionTotals(entry);
+  return `<div class="quick-card card"><span class="eyebrow">${cap}</span><strong class="quick-name">${esc(portionName(entry))}</strong><span class="quick-kcal">${esc(kcal(totals.kcal))}</span><button type="button" class="btn btn-primary quick-plus" ${actionAttrs('repeat',{id:entry.id,kind})} aria-label="Repeat ${esc(portionName(entry))} from ${cap.toLowerCase()}">${icon('plus')}</button></div>`;
+}
+function rollingTiles(state,date,detail=false){
+  return `<div class="rolling-grid">${[7,30].map(n=>{const r=rolling(state,date,n);const cover=`${r.covered}/${n} days covered`;return `<section class="rolling-card card" aria-label="${n} day balance"><h3 class="eyebrow">${n} days</h3><div class="rolling-amount">${r.total===null?'—':esc(fmtSigned(r.total))} ${r.total===null?'':'<small>kcal</small>'}</div><p class="muted">${esc(cover)} · ${r.covered<n?'Known subtotal':'Full-window recorded balance'}</p>${detail?`<details class="coverage"><summary>Coverage details</summary>${(r.days||[]).map(day=>`<div class="coverage-row"><button type="button" ${actionAttrs('date',{date:day.date})} class="link-button">${esc(fmtDate(day.date))}</button><span>${day.eligible?esc(fmtSigned(day.balance)+' kcal'):esc(reasonText(day.reason))}</span></div>`).join('')}</details>`:''}</section>`}).join('')}</div>`;
+}
+function reasonText(reason){if(typeof reason!=='string'||!reason)return 'Not covered';const map={'incomplete':'Food log incomplete','missing':'Missing data','active':'Active only','partial':'Partial expenditure','unknown':'Unknown calories','not-complete':'Food log incomplete','no-expenditure':'No total expenditure'};return map[reason]||reason.replaceAll('-',' ');}
+function dateJump(date){
+  return `<label class="date-jump">Diary date <span class="date-input-shell"><span aria-hidden="true">${esc(fmtDate(date))}</span><input id="selected-date" type="date" value="${esc(date)}" max="${todayKey()}" aria-label="Choose diary date"></span></label>`;
+}
+function home(ctx){
+  const {state,date}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
+  return wrap(ctx,`
+    <div class="home-dayline"><span class="eyebrow">${date===todayKey()?'Your day':esc(titleDate(date))}</span>${date!==todayKey()?button('Today','today',{},'btn-soft'):`<span class="muted">${navigatorOnline()?'':'Offline · local diary'}</span>`}</div>
+    <section class="balance-card" aria-label="${esc(balanceAria(s.balance))}">
+      <h1 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h1>
+      <div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div>
+      ${s.balance===null?`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`:``}
+      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known kcal subtotal':'Logged intake'}</span><strong>${number(knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:s.count===0?'<small>No meals logged</small>':''}</div><div><span class="eyebrow">Total expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
+    </section>
+    <section class="source-row card"><div><div class="eyebrow">${esc(src.label)}</div><strong>${esc(src.detail)}</strong></div>${button('Edit →','nav',{view:'expenditure'},'btn-soft','aria-label="Edit total expenditure"')}</section>
+    <div class="metric-grid">${macroTile(s,'protein','Protein','macro-protein')}${macroTile(s,'fiber','Fiber','macro-fiber')}</div>
+    ${heading('01','Log food')}
+    <div class="capture-grid">${[['photo','Photo + note','camera','btn-gold'],['text','Text','text','btn-outline'],['voice','Voice','mic','btn-outline']].map(([mode,label,glyph,klass])=>`<button type="button" class="btn capture-button ${klass} capture-${mode}" ${actionAttrs('capture',{mode})}>${icon(glyph)}<span>${label}</span></button>`).join('')}</div>
+    ${drafts.length?`<section class="draft-row"><div>${icon('doc')}<div><span class="eyebrow">Unfinished draft</span><strong>${esc(drafts[0].name||drafts[0].note||'Meal draft')}</strong>${drafts[0].date!==date?`<small>Draft date: ${esc(fmtDate(drafts[0].date))}</small>`:''}${drafts.length>1?`<small>${drafts.length} saved drafts</small>`:''}</div></div>${button('Resume →','resume',{id:drafts[0].id},'btn-soft')}</section>`:''}
+    ${heading('02','Quick repeat')}
+    <div class="quick-grid">${quickTile(favorite,'favorite')}${quickTile(recent,'recent')}</div>
+    ${(favorite||recent)?`<button type="button" class="link-button all-meals" ${actionAttrs('nav',{view:'repeat'})}>Browse favorites and recent meals ${icon('arrow')}</button>`:''}
+    ${heading('03','Rolling balance','Previous completed dates · recorded values')}
+    ${rollingTiles(state,date)}
+    <button type="button" class="link-button rolling-detail" ${actionAttrs('nav',{view:'rolling'})}>See daily coverage ${icon('arrow')}</button>
+    ${date===todayKey()?'<p class="muted home-note">Current day is partial · values recorded so far.</p>':''}
+  `);
+}
+const navigatorOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false;
+function monthOffset(date,delta){
+  const d=localD(date);const target=new Date(d.getFullYear(),d.getMonth()+delta,1,12);let last=new Date(target.getFullYear(),target.getMonth()+1,0,12).getDate();target.setDate(Math.min(d.getDate(),last));return localDate(target.getTime());
+}
+function calendar(state,date){
+ const d=localD(date),year=d.getFullYear(),month=d.getMonth(),first=new Date(year,month,1,12),days=new Date(year,month+1,0,12).getDate(),lead=(first.getDay()+6)%7,today=todayKey(),next=monthOffset(date,1);
+ const monthLabel=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(d);
+ let cells=Array.from({length:lead},()=>'<span class="calendar-gap"></span>');
+ for(let i=1;i<=days;i++){
+   const key=localDate(new Date(year,month,i,12).getTime());const marked=state.meals.some(m=>m.date===key)||state.days.some(x=>x.date===key&&x.complete);
+   cells.push(`<button type="button" class="calendar-day ${key===date?'is-selected':''} ${marked?'has-records':''}" ${actionAttrs('date',{date:key})} aria-label="${esc(fmtDate(key))}${marked?', has records':''}" ${key===date?'aria-current="date"':''} ${key>today?'disabled':''}>${i}</button>`);
+ }
+ return `<section class="calendar card" aria-label="Calendar for ${esc(monthLabel)}"><div class="calendar-top">${button('‹','date',{date:monthOffset(date,-1)},'btn-soft','aria-label="Previous month"')}<strong>${esc(monthLabel)}</strong>${button('›','date',{date:next>today?today:next},'btn-soft',`aria-label="Next month" ${date.slice(0,7)===today.slice(0,7)?'disabled':''}`)}</div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="calendar-weekday" title="${x}">${x[0]}</span>`).join('')}${cells.join('')}</div>${dateJump(date)}<p class="muted calendar-note">Local dates · future dates not available</p></section>`;
+}
+function mealCard(m,state){
+ const t=portionTotals(m),favorite=state.favorites.some(f=>f.id===('fav:'+m.id)||f.id===m.id);
+ return `<article class="meal-card card"><div class="meal-main"><div><h3>${esc(portionName(m))}</h3><p class="muted">P ${esc(nutrientLabel(t.protein,'g'))} · F ${esc(nutrientLabel(t.fiber,'g'))}${m.time?' · '+esc(m.time):''}</p></div><strong class="meal-kcal">${esc(kcal(t.kcal))}</strong></div><div class="meal-actions">${button('Edit','edit-meal',{id:m.id},'btn-soft',`aria-label="Edit ${esc(portionName(m))}"`)}${button(favorite?'Unfavorite':'Favorite','toggle-favorite',{id:m.id},'btn-outline',`aria-label="${favorite?'Remove':'Add'} ${esc(portionName(m))} ${favorite?'from':'to'} favorites"`)}${button('Delete','delete-meal',{id:m.id},'btn-outline',`aria-label="Delete ${esc(portionName(m))}"`)}</div></article>`;
+}
+function history(ctx){
+ const {state,date}=ctx,s=daySummary(state,date),meals=state.meals.filter(m=>m.date===date).slice().sort((a,b)=>String(a.time||'').localeCompare(String(b.time||''))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ return wrap(ctx,`
+  ${title('History','Choose a local diary date')}
+  ${calendar(state,date)}
+  <div class="section-heading"><h2 class="eyebrow">${esc(titleDate(date))} / Recorded meals</h2></div>
+  <div class="stack">${meals.length?meals.map(m=>mealCard(m,state)).join(''):`<div class="card empty-state"><p>No meals logged for ${esc(fmtDate(date))}.</p>${button('Log a meal','capture',{mode:'text'},'btn-gold')}</div>`}</div>
+  <section class="history-subtotal"><h2 class="eyebrow">${s.unknown.kcal>0?'Known subtotal':'Recorded subtotal'}</h2><strong>${number(knownValue(s,'kcal'))} kcal</strong><p>Protein ${number(knownValue(s,'protein'),1)} g · Fiber ${number(knownValue(s,'fiber'),1)} g</p>${['kcal','protein','fiber'].filter(k=>s.unknown[k]>0).length?`<p class="muted">Unknown values: ${['kcal','protein','fiber'].filter(k=>s.unknown[k]>0).map(k=>`${s.unknown[k]} ${k}`).join(' · ')}.</p>`:''}</section>
+  <section class="card day-complete"><button type="button" class="complete-toggle" ${actionAttrs('toggle-day',{date})} role="checkbox" aria-checked="${Boolean(s.complete)}"><span class="check-square">${s.complete?icon('check'):''}</span><span><strong>${s.complete?'Food logging complete':'Mark food logging complete'}</strong><small>${s.complete?'Tap to reopen logging.':'Confirm even if no food was logged.'}</small></span></button><p class="muted">Incomplete days stay out of rolling balances.</p></section>
+  <section class="card history-expenditure"><h2>Total expenditure</h2><p class="muted">${esc(expenditureSource(s.expenditure,date).detail)}</p>${button('Edit expenditure','nav',{view:'expenditure'},'btn-soft')}</section>
+  ${heading('03','Rolling balance','Windows relative to the selected date')}
+  ${rollingTiles(state,date)}${button('View coverage','nav',{view:'rolling'},'btn-outline')}
+ `,{secondary:false});
+}
+function expense(ctx){
+ const {state,date}=ctx,e=daySummary(state,date).expenditure;
+ return wrap(ctx,`${title('Expenditure','Record total or active energy for this local day.')}
+ <section class="card form-card"><div class="eyebrow">Selected diary date</div><strong>${esc(fmtDate(date))}</strong><form id="expenditure-form" class="stack">
+ <label class="field">Calories (kcal)<input name="kcal" type="number" min="0" max="100000" step="any" inputmode="decimal" required value="${e?esc(e.kcal):''}" placeholder="Enter a value"></label>
+ <fieldset><legend>Type</legend><label class="choice"><input type="radio" name="type" value="total" ${!e||e.type==='total'?'checked':''}> Total (resting + active)</label><label class="choice"><input type="radio" name="type" value="active" ${e?.type==='active'?'checked':''}> Active only</label><p class="muted">Active energy is not total; it cannot establish an energy balance.</p></fieldset>
+ <fieldset><legend>Coverage</legend><label class="choice"><input type="radio" name="coverage" value="so-far" ${e?e.coverage==='so-far'?'checked':'':date===todayKey()?'checked':''}> So far</label><label class="choice"><input type="radio" name="coverage" value="whole-day" ${e?e.coverage==='whole-day'?'checked':'':date!==todayKey()?'checked':''}> Whole day</label></fieldset>
+ <p class="muted">Source: Manual. A whole-day figure is an estimate unless independently measured.</p>
+ <button type="submit" class="btn btn-gold">Save expenditure</button></form></section>
+ ${e?`<section class="card"><p>Saved: ${esc(dayTime(e.updatedAt))}</p>${button('Clear expenditure','clear-expenditure',{date},'btn-outline')}</section>`:''}
+ ${button('Cancel','nav',{view:'home'},'btn-outline')}
+ `,{back:'home'});
+}
+function rollingScreen(ctx){return wrap(ctx,`${title('Rolling balance','Previous completed local dates, excluding the selected reference day.')}${dateJump(ctx.date)}${rollingTiles(ctx.state,ctx.date,true)}<section class="card"><p>Only complete food logs with known calories and whole-day total expenditure are covered. Missing or active-only days do not count as zero.</p></section>`,{back:'home'});}
+function repeatScreen(ctx){
+ const {state}=ctx;
+ const items=(entries,kind)=>entries.length?entries.map(e=>kind==='favorite'?`<div class="library-item">${quickTile(e,kind)}${button('Remove favorite','remove-favorite',{id:e.id},'btn-outline',`aria-label="Remove ${esc(portionName(e))} from favorites"`)}</div>`:quickTile(e,kind)).join(''):`<div class="card"><p class="muted">${kind==='favorite'?'No favorites yet. Save a meal from History.':'Recently confirmed meals appear here.'}</p></div>`;
+ return wrap(ctx,`${title('Quick repeat','Start an editable meal draft from a familiar favorite or recent meal. Nothing is logged until you save.')}${heading('01','Favorites')}<div class="quick-library">${items(state.favorites,'favorite')}</div>${heading('02','Recent meals')}<div class="quick-library">${items(recentMeals(state),'recent')}</div>`,{back:'home'});
+}
+function settingRow(label,description,action,attrs={},glyph='arrow'){
+ return `<button type="button" class="setting-row card" ${actionAttrs(action,attrs)}><span><strong>${esc(label)}</strong><small>${esc(description)}</small></span>${icon(glyph)}</button>`;
+}
+function settings(ctx){const {state}=ctx;return wrap(ctx,`
+ <div class="brand-caption">3 key nutrition metrics for longevity <span class="eyebrow">Calories · Protein · Fiber</span></div>
+ ${title('Settings')}
+ <section class="privacy-card"><span class="eyebrow">Your data stays here</span><h2>Local-only by design</h2><p>No account. No cloud diary. This browser stores your entries.</p></section>
+ ${heading('01','App & backup')}
+ <div class="stack">${settingRow('Install EatTrio','Add a shortcut or install from your browser','nav',{view:'install'})}${settingRow('Export diary','Download a private backup file','export',{},'doc')}${settingRow('Restore diary','Preview a backup before importing','nav',{view:'backup'},'doc')}</div>
+ ${heading('02','Local storage')}
+ <details class="card detail-card"><summary>Data & privacy</summary><p class="muted">Confirmed food logs, expenditure, templates, drafts and photos are stored in this browser profile. No automatic cross-device sync. Backups contain private health-related records; keep them secure. Manual use does not send records to an estimator.</p></details>
+ <details class="card detail-card"><summary>Storage status</summary><p>${state.meals.length} food entries · ${state.drafts.length} unfinished drafts · ${state.assets.length} local assets.</p><p class="muted">Browser data is not guaranteed permanent. Storage quota, clearing site data, and eviction can affect your diary. Save a backup before changing devices.</p></details>
+ <div class="card caution"><strong>Keep your own backup.</strong><p class="muted">Clearing browser data may remove your diary. Export before switching devices.</p></div>
+ `,{secondary:false});}
+function install(ctx){
+ let status=ctx.installStatus;
+ const installed=status==='installed'||status?.installed===true||status?.state==='installed';const can=status==='available'||status==='ready'||status?.available===true||status?.promptAvailable===true||status?.canInstall===true||status?.state==='available';
+ return wrap(ctx,`${title('Install EatTrio','Use it as a mobile app on supported browsers.')}<section class="card install-card"><div class="app-icon" aria-hidden="true">E<span>3</span></div><h2>EatTrio</h2><p>3 key nutrition metrics for longevity</p>${installed?'<p class="pill">Browser reported installation or standalone mode</p>':can?button('Install','request-install',{},'btn-gold'):'<p class="muted">An in-page install prompt is not available in this browser.</p>'}</section>
+ ${typeof status==='object'&&status!==null?`<section class="card"><h3>Readiness</h3><p>Offline app shell: ${status.offlineReady?'Ready':'Not verified'}</p><p>Storage persistence: ${status.storagePersistent?'Granted':'Not confirmed'}</p>${status.message?`<p role="status" class="muted">${esc(status.message)}</p>`:''}</section>`: ''}<section class="card"><h3>Android / Chrome</h3><ol><li>Open EatTrio in Chrome while connected.</li><li>Use the browser menu and choose Install app or Add to Home screen, if offered.</li><li>Return to the app from the home screen.</li></ol></section>
+ <section class="card"><h3>iPhone / Safari</h3><ol><li>Open EatTrio in Safari.</li><li>Tap Share and choose Add to Home Screen, if available.</li><li>Open it once online before using it offline.</li></ol></section><p class="muted">Availability and installation behavior depend on your actual browser. Installation does not grant native health-data access.</p>`,{back:'settings'});}
+function backup(ctx){
+ const b=ctx.backupPreview,n=b?countOf(b.added):0,dup=b?countOf(b.duplicates):0,conf=b?countOf(b.conflicts):0;
+ return wrap(ctx,`${title('Backup & restore','Keep your own private copy. No cloud account is required.')}
+  <section class="card form-card"><h2>Export diary</h2><p>Download a versioned local backup with saved records and supported draft assets. Keep it private.</p>${button('Export backup','export',{},'btn-gold')}</section>
+  <section class="card form-card"><h2>Restore diary</h2><p>Choose a backup and review the additive import. Existing records are not silently replaced.</p><label class="field">Select backup file<input type="file" id="backup-file" accept=".json,application/json" data-action="import-file"></label></section>
+  ${b?`<section class="card restore-preview"><h2>Import preview</h2><dl><div><dt>New records</dt><dd>${n}</dd></div><div><dt>Exact duplicates</dt><dd>${dup}</dd></div><div><dt>Conflicts</dt><dd>${conf}</dd></div></dl><p class="muted">${conf?'A conflict blocks the import. Export your existing diary or choose another backup.':'New records will be added. Exact duplicates will be skipped.'}</p>${button('Confirm additive restore','restore',{},'btn-gold',conf?'disabled':'')}${button('Cancel restore','cancel-restore',{},'btn-outline')}</section>`:''}
+ `,{back:'settings'});
+}
+export function renderScreen(ctx){
+ switch(ctx.view){
+ case 'history':return history(ctx);
+ case 'rolling':return rollingScreen(ctx);
+ case 'repeat':return repeatScreen(ctx);
+ case 'expenditure':return expense(ctx);
+ case 'settings':return settings(ctx);
+ case 'install':return install(ctx);
+ case 'backup':return backup(ctx);
+ default:return home(ctx);
+ }
+}
