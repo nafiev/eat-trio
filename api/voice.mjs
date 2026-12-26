@@ -1,5 +1,5 @@
 /**
- * Deepgram pre-recorded STT for an explicit, bounded recording only.
+ * Explicitly selected pre-recorded STT for an explicit, bounded recording only.
  * No credentials, audio, provider bodies, or transcript are logged here.
  */
 export const MAX_SECONDS=45, MAX_WAV_BYTES=44+16000*2*MAX_SECONDS;
@@ -30,21 +30,44 @@ export async function readBounded(body,limit){
  const bytes=new Uint8Array(n);let at=0;for(const b of parts){bytes.set(b,at);at+=b.byteLength;}return bytes;
 }
 export const CF_VOICE_MODEL='@cf/deepgram/nova-3';
+export const CF_WHISPER_MODEL='@cf/openai/whisper-large-v3-turbo';
 export function voiceProvider(env){
  if(env?.EATTRIO_AI_ENABLE!=='1'||!env.EATTRIO_AI_QUOTA)return null;
- if(env.EATTRIO_VOICE_PROVIDER==='cloudflare-nova3')return env.EATTRIO_CF_WORKERS_FREE_CONFIRMED==='1'&&typeof env.AI?.run==='function'?'cloudflare-nova3':null;
+ if(['cloudflare-nova3','cloudflare-whisper-v3-turbo'].includes(env.EATTRIO_VOICE_PROVIDER))return env.EATTRIO_CF_WORKERS_FREE_CONFIRMED==='1'&&typeof env.AI?.run==='function'?env.EATTRIO_VOICE_PROVIDER:null;
  if(env.EATTRIO_VOICE_PROVIDER!==undefined&&env.EATTRIO_VOICE_PROVIDER!=='deepgram-direct')return null;
  return env.EATTRIO_DEEPGRAM_NO_AUTORECHARGE_CONFIRMED==='1'&&typeof env.EATTRIO_DEEPGRAM_API_KEY==='string'&&env.EATTRIO_DEEPGRAM_API_KEY.length>=16?'deepgram-direct':null;
 }
 export function voiceConfigured(env){return voiceProvider(env)!==null;}
-function cleanTranscript(json){
+function verifyEnvelope(json){
  let raw;try{raw=JSON.stringify(json);}catch{throw new VoiceError('Transcription could not be verified.',503);}
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>200000)throw new VoiceError('Transcription could not be verified.',503);
- const text=json?.results?.channels?.[0]?.alternatives?.[0]?.transcript;
+}
+function cleanText(text){
  if(typeof text!=='string'||text.length>2000)throw new VoiceError('Transcription could not be verified. Please type your meal.',503);
  const clean=text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').trim();
  if(!clean)throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
  return {text:clean};
+}
+function cleanTranscript(json){
+ verifyEnvelope(json);return cleanText(json?.results?.channels?.[0]?.alternatives?.[0]?.transcript);
+}
+function cleanWhisper(json){
+ verifyEnvelope(json);
+ // The model can indicate that all detected segments contain no speech.
+ // Never return such text as a successful transcription.
+ const segments=json?.segments;
+ if(Array.isArray(segments)&&segments.length>0&&segments.every(x=>typeof x?.no_speech_prob==='number'&&Number.isFinite(x.no_speech_prob)&&x.no_speech_prob>0.6))throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
+ return cleanText(json?.text);
+}
+function base64Audio(bytes){
+ // Worker-compatible, bounded by MAX_WAV_BYTES before this function.
+ // Chunk conversion avoids passing the entire WAV as function arguments.
+ let binary='';
+ for(let at=0;at<bytes.byteLength;at+=16384)binary+=String.fromCharCode(...bytes.subarray(at,at+16384));
+ return btoa(binary);
+}
+function hostedError(status){
+ return new VoiceError(status===402||status===429?'Free transcription credit or capacity is unavailable. Please type your meal.':'Transcription is unavailable. Please type your meal.',503);
 }
 export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}){
  if(!voiceConfigured(env))throw new VoiceError('Voice transcription is not configured. You can record a local note and type it manually.',503);
@@ -56,9 +79,23 @@ export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}
  // Reservation happens before inference. Fail closed if persistent quota is unavailable;
  // no refund or retry for an attempted upstream call (even on a timeout).
  await reserveQuota('voice',Math.ceil(seconds));
+ if(voiceProvider(env)==='cloudflare-whisper-v3-turbo'){
+  let result,timer;
+  try{
+   // Exact account schema accepts bounded raw audio as base64, task=transcribe.
+   // No language parameter: model detects the spoken language; never translate.
+   result=await Promise.race([env.AI.run(CF_WHISPER_MODEL,{audio:base64Audio(bytes),task:'transcribe',vad_filter:true,condition_on_previous_text:false},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),35000);})]);
+  }catch(error){throw hostedError(error?.status);}
+  finally{clearTimeout(timer);}
+  if(result instanceof Response){
+   if(!result.ok)throw hostedError(result.status);
+   try{result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(result.body,200000)));}catch{throw new VoiceError('Transcription could not be verified.',503);}
+  }
+  return cleanWhisper(result);
+ }
  if(voiceProvider(env)==='cloudflare-nova3'){
   let result,timer;
-  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},detect_language:true,smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),20000);})]);}
+  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},detect_language:true,smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),35000);})]);}
   catch{throw new VoiceError('Transcription is unavailable. Please type your meal.',503);}
   finally{clearTimeout(timer);}
   if(result instanceof Response){

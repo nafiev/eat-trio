@@ -1,3 +1,5 @@
+import {estimateModelIdentity} from './PHOTO_cloudflare.mjs';
+import {estimateDiagnostic} from './PHOTO_gemma.mjs';
 import {VoiceError,transcribeVoice,readBounded,voiceConfigured,voiceProvider} from './voice.mjs';
 // Dedicated atomic ledger, global per provider across all browser clients/redeploys.
 // Independent lifetime cap is never silently replenished. A consumed attempt is not refunded.
@@ -17,9 +19,12 @@ export function quotaReserver(env,clock=()=>new Date()){
   return true;
  };
 }
-export const jsonResponse=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
- 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
-}});
+export const jsonResponse=(data,status=200)=>{
+ const identity=estimateModelIdentity(data);
+ const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+ if(identity)headers['X-EatTrio-Model-Identity']=identity;
+ return new Response(JSON.stringify(data),{status,headers});
+};
 function allowedOrigin(url){
  const host=url.hostname;
  return url.protocol==='https:'&&(host==='eat-trio.pages.dev'||/^[a-z0-9-]+\.eat-trio\.pages\.dev$/.test(host))&&url.port==='';
@@ -58,8 +63,8 @@ export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,
    return jsonResponse(await photoHandler(body,{env,fetchImpl,reserveQuota}));
   }catch(e){
    // Never return provider diagnostic bodies, secrets, or raw errors.
-   if(e instanceof VoiceError)return jsonResponse({error:e.message},e.status);
-   if(e?.name==='Error'&&typeof e.code==='string'&&/^PHOTO_[A-Z_]+$/.test(e.code)){const copy=e.status===429?'Photo analysis allowance or capacity is unavailable. Please enter values manually.':e.status===400?'Photo or note does not meet the safe upload limits. Please adjust it or enter values manually.':e.status===422?'The photo does not support a reliable estimate. Please enter values manually.':'Photo analysis is unavailable. Please enter values manually.';return jsonResponse({error:copy},[400,422,429,502,503].includes(e.status)?e.status:503);}
+   if(e instanceof VoiceError){const d=estimateDiagnostic(e.code);return jsonResponse(d?{error:e.message,code:d.code}:{error:e.message},e.status);}
+   if(e?.name==='Error'&&typeof e.code==='string'&&/^PHOTO_[A-Z_]+$/.test(e.code)){const d=estimateDiagnostic(e.code);if(d&&[422,502].includes(e.status))return jsonResponse({error:'Photo analysis: '+d.reason+'. Please review or enter values manually.',code:d.code},e.status);const copy=e.status===429?'Photo analysis allowance or capacity is unavailable. Please enter values manually.':e.status===400?'Photo or note does not meet the safe upload limits. Please adjust it or enter values manually.':e.status===422?'The photo does not support a reliable estimate. Please enter values manually.':'Photo analysis is unavailable. Please enter values manually.';return jsonResponse({error:copy},[400,422,429,502,503].includes(e.status)?e.status:503);}
    return jsonResponse({error:'AI assistance is unavailable. Your manual diary still works.'},503);
   }
  }};

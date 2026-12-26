@@ -45,7 +45,7 @@ function wrap(ctx,body,options={}){
   return `<main class="page page-${esc(view)}">${header(date,secondary,options.back||'home',view)}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
 }
 function dailyReason(s,date){
-  if(s.count===0&&!(s.complete&&s.eligible))return 'No meals logged. A missing record is not zero intake.';
+  if(s.count===0&&!s.complete)return 'No meals logged. A missing record is not zero intake.';
   if(s.unknown.kcal>0)return 'Some meals have unknown calories.';
   if(!s.expenditure)return 'Enter a comparable total expenditure.';
   if(s.expenditure.type==='active')return 'Active energy is not total expenditure.';
@@ -76,9 +76,42 @@ export function targetProgressLabel(summary,targets,key){
  if(p.status==='unknown')return 'Target '+fmtNumber(p.target,1)+' '+unit+' · Intake unknown';
  return (p.status==='partial'?'Known ':'')+fmtNumber(p.actual,1)+' / '+fmtNumber(p.target,1)+' '+unit+' · '+fmtNumber(p.ratio*100)+'%'+(p.status==='partial'?' (partial)':'');
 }
-function macroTile(s,key,label,klass,targets){
-  const val=knownValue(s,key),meta=intakeLabel(s,key);
-  return `<section class="macro-tile ${klass}" aria-label="${esc(label)}"><h3 class="eyebrow">${esc(label)}</h3><strong class="macro-value">${number(val,1)} <span>g</span></strong><span class="macro-caption">${esc(meta)}</span><span class="target-progress">${esc(targetProgressLabel(s,targets,key))}</span></section>`;
+// A target is a personal comparison, not an upper health limit. A clipped
+// duplicate shares the exact layout of the original content. Its SVG clip
+// keeps the actual ratio under strict CSP (no interpolated inline CSS).
+function vesselQuantity(value){
+ if(value===null)return '—';
+ const n=fmtNumber(value,value>0&&value<.1?6:1);
+ return value>0&&Number(n.replaceAll(',',''))===0?'<0.000001':n;
+}
+function vesselPercentage(ratio,partial=false){
+ if(partial)return fmtNumber(Math.floor(ratio*100))+'%';
+ const n=Math.round(ratio*100);
+ if(ratio>0&&n===0)return '<1%';
+ if(ratio<1&&n===100)return '<100%';
+ if(ratio>1&&n===100)return '>100%';
+ return fmtNumber(n)+'%';
+}
+function targetVessel(s,targets,key,label){
+ const p=targetProgress(s,targets,key),unit=key==='kcal'?'kcal':'g';
+ const noMeals=s.count===0&&!s.complete;
+ const actual=noMeals||s.count>0&&s.unknown[key]===s.count||!Number.isFinite(s.intake[key])?null:s.intake[key];
+ const partial=actual!==null&&s.unknown[key]>0;
+ const ratio=Number.isFinite(p.ratio)?Math.max(0,p.ratio):null;
+ const progress=ratio===null?0:Math.min(1,ratio);
+ const value=vesselQuantity(actual);
+ const actualText=actual===null?'Intake unknown':value+' '+unit;
+ const targetText=p.target===null?'No target set':(ratio===null?'Target ':'of ')+vesselQuantity(p.target)+' '+unit;
+ const status=ratio===null?(actual===null?'Intake unknown':p.target===null?'Logged intake':''):(partial?'≥':'')+vesselPercentage(ratio,partial)+' of target';
+ const meta=partial?'Known subtotal · partial':noMeals?'No meals logged':'';
+ const excess=ratio!==null&&ratio>1?(partial?'≥':'')+'+'+vesselQuantity(actual-p.target)+' '+unit+' over target':'';
+ const readable=[label,actualText,p.target===null?'No target set':'Target '+vesselQuantity(p.target)+' '+unit,ratio===null?'':status,meta,excess].filter(Boolean).join(', ');
+ const contents=`<span class="vessel-label">${esc(label)}</span><strong class="vessel-value">${esc(value)}${actual===null?'':` <small>${unit}</small>`}</strong><span class="vessel-target">${esc(targetText)}</span><span class="vessel-status">${esc(status)}${meta?`<small>${esc(meta)}</small>`:''}${excess?`<small class="vessel-excess">${esc(excess)}</small>`:''}</span>`;
+ return `<div class="target-vessel target-${key}" role="img" aria-label="${esc(readable)}" data-progress-state="${p.status}">
+  <svg class="vessel-clip" width="0" height="0" aria-hidden="true" focusable="false"><defs><clipPath id="target-${key}-fill" clipPathUnits="objectBoundingBox"><rect x="0" y="${1-progress}" width="1" height="${progress}"/></clipPath></defs></svg>
+  <div class="vessel-copy vessel-copy-base" aria-hidden="true">${contents}</div>
+  <div class="vessel-copy vessel-copy-fill" aria-hidden="true">${contents}</div>
+ </div>`;
 }
 function quickTile(entry,kind){
   const cap=kind==='favorite'?'Favorite':'Recent';
@@ -106,14 +139,16 @@ function home(ctx){
   const {state,date,targets}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
   return wrap(ctx,`
     ${homeDateSelector(date)}
-    <section class="balance-card" aria-label="${esc(balanceAria(s.balance))}">
-      <h1 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h1>
-      <div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div>
-      ${s.balance===null?`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`:``}
-      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known kcal subtotal':'Logged intake'}</span><strong>${number(knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:s.count===0?'<small>No meals logged</small>':''}<small class="target-progress">${esc(targetProgressLabel(s,targets,'kcal'))}</small></div><div><span class="eyebrow">Total expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
+    <section class="intake-targets" aria-labelledby="intake-targets-title">
+      <h1 class="eyebrow" id="intake-targets-title">Intake targets</h1>
+      <div class="vessel-grid">${[['kcal','Calories'],['protein','Protein'],['fiber','Fiber']].map(([key,label])=>targetVessel(s,targets,key,label)).join('')}</div>
     </section>
-    <section class="source-row card"><div><div class="eyebrow">${esc(src.label)}</div><strong>${esc(src.detail)}</strong></div>${button('Edit →','nav',{view:'expenditure'},'btn-soft','aria-label="Edit total expenditure"')}</section>
-    <div class="metric-grid">${macroTile(s,'protein','Protein','macro-protein',targets)}${macroTile(s,'fiber','Fiber','macro-fiber',targets)}</div>
+    <section class="balance-card card" aria-label="${esc(balanceAria(s.balance))}">
+      <div class="balance-summary"><h2 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h2><div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div></div>
+      ${s.balance===null?`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`:``}
+      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known subtotal':'Intake'}</span><strong>${number(s.count===0&&!s.complete?null:knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:''}</div><div><span class="eyebrow">Expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
+      <div class="source-row balance-source"><div><div class="eyebrow">${esc(src.label)}</div><small>${esc(src.detail)}</small></div>${button('Edit','nav',{view:'expenditure'},'btn-soft','aria-label="Edit total expenditure"')}</div>
+    </section>
     ${heading('01','Log food')}
     <div class="capture-grid">${[['photo','Photo + note','camera','btn-gold'],['text','Text','text','btn-outline'],['voice','Voice','mic','btn-outline']].map(([mode,label,glyph,klass])=>`<button type="button" class="btn capture-button ${klass} capture-${mode}" ${actionAttrs('capture',{mode})}>${icon(glyph)}<span>${label}</span></button>`).join('')}</div>
     ${drafts.length?`<section class="draft-row"><div>${icon('doc')}<div><span class="eyebrow">Unfinished draft</span><strong>${esc(drafts[0].name||drafts[0].note||'Meal draft')}</strong>${drafts[0].date!==date?`<small>Draft date: ${esc(fmtDate(drafts[0].date))}</small>`:''}${drafts.length>1?`<small>${drafts.length} saved drafts</small>`:''}</div></div>${button('Resume →','resume',{id:drafts[0].id},'btn-soft')}</section>`:''}

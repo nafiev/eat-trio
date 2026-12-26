@@ -1,7 +1,7 @@
 """Synthetic target settings/backup/browser integration, no provider or user data."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import json,os
+import json,os,re
 root=Path(__file__).resolve().parents[1];dist=root/'dist';origin='http://127.0.0.1:9840'
 chrome=os.environ.get('CHROME_PATH',str(root.parent/'road-trip-v3/chrome-headless-shell-linux64/chrome-headless-shell'))
 def route(r):
@@ -18,16 +18,16 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=chrome,args=['--no-sandbox','--disable-dev-shm-usage'])
  ctx=b.new_context(viewport={'width':320,'height':844},service_workers='block',timezone_id='Asia/Bangkok',accept_downloads=True)
  page=ctx.new_page();page.route(origin+'/**',route);page.on('dialog',lambda d:d.accept());errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto(origin+'/');page.locator('.page-home').wait_for();assert page.get_by_text('No target set',exact=True).count()==3
+ page.goto(origin+'/');page.locator('.page-home').wait_for();assert page.get_by_role('img',name=re.compile('No target set')).count()==3
  settings(page);assert page.locator('#targets-form [name="kcal"]').input_value()=='';save(page,400,20,30)
  page.reload();settings(page);assert page.locator('#targets-form [name="kcal"]').input_value()=='400'
- page.locator('.bottom-nav [data-view="home"]').click();assert page.get_by_text('Target 400 kcal · Intake unknown',exact=True).count()==1
+ page.locator('.bottom-nav [data-view="home"]').click();assert page.get_by_role('img',name='Calories, Intake unknown, Target 400 kcal, No meals logged').count()==1
  page.locator('[data-mode="text"]').click();page.locator('[data-draft-field="name"]').fill('Synthetic meal');page.get_by_role('button',name='Enter nutrition manually').click()
  for k,v in [('kcal',500),('protein',25),('fiber',8)]:page.locator(f'[data-draft-field="base.{k}"]').fill(str(v))
- page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for();assert '125%' in page.locator('.hero-bottom').inner_text();assert '125%' in page.locator('.macro-protein').inner_text()
+ page.get_by_role('button',name='Save meal once').click();page.locator('.page-home').wait_for();assert '125%' in page.locator('.target-kcal .vessel-copy-base').inner_text();assert '125%' in page.locator('.target-protein .vessel-copy-base').inner_text()
  assert page.locator('.balance-figure strong').inner_text()=='—'
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'.qa'/'targets-home-320.png'))
- page.locator('#selected-date').fill('2024-02-29');page.get_by_text('Target 400 kcal · Intake unknown',exact=True).wait_for()
+ page.locator('#selected-date').fill('2024-02-29');page.get_by_role('img',name='Calories, Intake unknown, Target 400 kcal, No meals logged').wait_for()
  settings(page);page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(root/'.qa'/'targets-settings-390.png'),full_page=True)
  with page.expect_download() as info:page.locator('[data-action="export"]').click()
  payload=Path(info.value.path()).read_bytes();raw=json.loads(payload);assert raw['schemaVersion']==2 and raw['targets']=={'kcal':400,'protein':20,'fiber':30}

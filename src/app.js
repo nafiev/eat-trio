@@ -50,7 +50,7 @@ async function requestAnalysis(kind){
  const consent=kind==='photo'?'Send this meal photo and its optional note':'Send this meal description';
  if(!confirmAction(consent+' to Gemma hosted by Cloudflare Workers AI for nutrition estimation? No other diary data is sent. Estimates may be inaccurate; review assumptions and numbers before saving.'))return;
  const request={id:activeDraftId,abort:new AbortController(),kind};photoRequest=request;photoMessage='';render({preserve:true});
- const timer=setTimeout(()=>request.abort.abort(),75000);
+ const timer=setTimeout(()=>request.abort.abort(),100000);
  try{
   const snapshot=await run(async()=>{await flushPending();const d=currentDraft();if(photoRequest!==request||d?.id!==request.id||view!=='capture')return null;
    const a=kind==='photo'?state.assets.find(x=>x.id===d.assetId):null;

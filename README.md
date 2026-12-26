@@ -20,7 +20,7 @@ A local-first, mobile-first prototype for the **Longevity track** at ETHChiangma
 | Live | Recorded energy balance, manual total vs active expenditure, date/time and coverage, incomplete-day-aware 7/30-day summaries |
 | Live | Fixed navigation, keyboard-accessible controls, durable drafts, offline shell after initial load, versioned backup and conflict-safe restore |
 | Live | Compact date navigation; optional personal calorie intake, protein and fiber comparison targets, selected-day progress, local v1/v2-compatible backup restore (not medical recommendations) |
-| Staged / not active | Opt-in Gemma photo and plain-language text estimates, plus Deepgram Nova-3 transcription of recorded audio; a single Cloudflare-hosted candidate avoids separate provider keys but still requires verified free account and actual provider acceptance. The static demo does not call inference. |
+| Staged / not active | Opt-in Gemma photo and plain-language text estimates, plus hosted Whisper large-v3-turbo transcription of recorded audio; a single Cloudflare-hosted candidate avoids separate provider keys; real synthetic preview verified for speech and selected text results; static production does not call inference until deployment acceptance. |
 | Native candidate | Separate Android Health Connect build and mock/policy tests passed; physical device and real health-source acceptance are pending |
 | Planned | iOS HealthKit; no native iOS build or entitlement claimed |
 

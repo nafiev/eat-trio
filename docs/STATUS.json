@@ -206,6 +206,26 @@
         "physical file picker",
         "live proxy-emulated navigator offline status"
       ]
+    },
+    "lemonAiCandidate": {
+      "status": "passed-local-with-actual-preview",
+      "appShellVersion": "16c477babe8a64f57657",
+      "webUnitTests": {
+        "passed": 78,
+        "total": 78
+      },
+      "backendMockTests": {
+        "passed": 34,
+        "total": 34
+      },
+      "heroBrowserCases": 48,
+      "heroPixelChecks": 144,
+      "specialMetricStates": 30,
+      "providerMode": "preview-only pending production",
+      "speechModel": "@cf/openai/whisper-large-v3-turbo",
+      "speechSyntheticRuEn": "passed",
+      "gemmaExactSyntheticEn": "passed after observed service metadata correction",
+      "physicalDevice": false
     }
   },
   "features": [
@@ -306,9 +326,9 @@
       ]
     },
     {
-      "id": "deepgram-transcription",
+      "id": "hosted-multilingual-transcription",
       "state": "staged-not-enabled",
-      "evidence": "actual browser recording/canonical WAV and mocked transcript followed by text estimation; hosted Nova-3 candidate; no actual provider call",
+      "evidence": "actual synthetic EN/RU Whisper hosted preview semantic test passed; Nova-3 hosted RU detection failed twice, no automatic provider fallback. Actual public UI acceptance pending.",
       "files": [
         "src/voice.js",
         "api/voice.mjs",
@@ -316,8 +336,7 @@
         "tests/browser-ai-flow.py"
       ],
       "blockers": [
-        "Cloudflare Workers Free account billing state and hosted Nova-3 real multilingual synthetic response must be verified",
-        "Alternative direct Deepgram route needs scoped encrypted key and independently verified credit/no auto-recharge; not an automatic fallback"
+        "Production deployment and real anonymous browser full-flow acceptance, then physical microphone check"
       ]
     },
     {
@@ -344,7 +363,7 @@
     {
       "id": "gemma-text-estimation",
       "state": "staged-not-enabled",
-      "evidence": "plain-language food quantities in English/Russian, same-origin explicit consent, validated estimate and editable review; actual browser with mocked provider only",
+      "evidence": "actual synthetic preview strict same-model alias acceptance, exact EN text 255/13/4 with item basis and uncertainty; final additional RU/photo checks pending; no production AI yet",
       "files": [
         "src/photo-ai.js",
         "src/capture.js",
@@ -353,7 +372,7 @@
         "tests/browser-ai-flow.py"
       ],
       "blockers": [
-        "Current Workers Free proof and actual synthetic inference"
+        "Complete real preview and production browser acceptance"
       ]
     },
     {
@@ -378,6 +397,17 @@
         "src/screens.js",
         "tests/targets.test.mjs",
         "tests/browser-targets.py"
+      ]
+    },
+    {
+      "id": "lemon-intake-vessels",
+      "state": "staged-not-enabled",
+      "evidence": "owner-approved 3 comparable intake target vessels, separate energy balance, 48 responsive percent scenarios and 144 pixel checks, 30 special metric states, forced colors and 200% reflow; current production update pending",
+      "files": [
+        "src/screens.js",
+        "style.css",
+        "tests/lemon-hero.test.mjs",
+        "tests/browser-lemon-hero.py"
       ]
     }
   ],

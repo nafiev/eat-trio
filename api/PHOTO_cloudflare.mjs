@@ -2,6 +2,25 @@
 // See the public model schema, Workers Free pricing, and data usage docs.
 import {PhotoEstimateError, PHOTO_SYSTEM_PROMPT, validatePhotoInput, validatePhotoOutput} from './PHOTO_gemma.mjs';
 export const CF_PHOTO_MODEL='@cf/google/gemma-4-26b-a4b-it';
+// The call stays pinned to the exact CF binding. These exact metadata spellings
+// describe the same model per Cloudflare catalog and Google's upstream model card.
+// No substring matching, arbitrary case folding, version or provider fallback.
+const MODEL_IDENTITIES=new Map([
+ [CF_PHOTO_MODEL,'canonical'],
+ // Observed service response metadata from an actual pinned Workers AI call;
+ // not a callable catalog model, not a routing target or fallback.
+ ['@cf/google/gemma-4-26b-a4b-it-external','service-alias'],
+ ['google/gemma-4-26b-a4b-it','upstream-alias'],
+ ['google/gemma-4-26B-A4B-it','upstream-alias'],
+ ['gemma-4-26b-a4b-it','plain-name'],
+ ['gemma-4-26B-A4B-it','plain-name']
+]);
+const MODEL_IDENTITY=Symbol('eattrio-model-identity');
+export function estimateModelIdentity(result){
+ const value=result?.[MODEL_IDENTITY];
+ return ['canonical','upstream-alias','plain-name','service-alias','unspecified'].includes(value)?value:null;
+}
+
 const refuse=(code,status=503)=>{throw new PhotoEstimateError(code,status)};
 const MAX_RESPONSE=64*1024;
 // Model-specific Cloudflare schema exposes strict JSON-schema response format.
@@ -23,19 +42,30 @@ export function nutritionResponseFormat(){
 
 export function resultObject(response){
  let serialized;
- try{serialized=JSON.stringify(response);}catch{refuse('PHOTO_PROVIDER_RESPONSE_INVALID',502);}
- if(typeof serialized!=='string'||new TextEncoder().encode(serialized).byteLength>MAX_RESPONSE)refuse('PHOTO_PROVIDER_RESPONSE_INVALID',502);
- if(response?.model!==undefined&&response.model!==CF_PHOTO_MODEL)refuse('PHOTO_PROVIDER_MODEL_MISMATCH',502);
- // The model-specific API docs specify the chat-completion shape; generic Workers AI JSON mode
- // additionally documents {response:{...}}. Neither can escape the same strict local schema.
+ try{serialized=JSON.stringify(response);}catch{refuse('PHOTO_PROVIDER_SERIALIZATION',502);}
+ if(typeof serialized!=='string')refuse('PHOTO_PROVIDER_SERIALIZATION',502);
+ if(new TextEncoder().encode(serialized).byteLength>MAX_RESPONSE)refuse('PHOTO_PROVIDER_SIZE',502);
+ const modelIdentity=response?.model===undefined?'unspecified':MODEL_IDENTITIES.get(response.model);
+ if(!modelIdentity)refuse('PHOTO_PROVIDER_MODEL_MISMATCH',502);
  let raw;
- if(Array.isArray(response?.choices)){
-  if(response.choices.length!==1||response.choices[0]?.finish_reason!=='stop'||typeof response.choices[0]?.message?.content!=='string')refuse('PHOTO_ESTIMATE_INVALID',502);
-  raw=response.choices[0].message.content;
- }else if(Object.hasOwn(response??{},'response'))raw=response.response;
+ if(response&&typeof response==='object'&&Object.hasOwn(response,'choices')){
+  if(!Array.isArray(response.choices)||response.choices.length!==1)refuse('PHOTO_PROVIDER_CHOICE_COUNT',502);
+  const choice=response.choices[0];
+  if(choice?.finish_reason!=='stop'){
+   const reason=choice?.finish_reason;
+   const code=reason==='length'?'PHOTO_PROVIDER_FINISH_LENGTH':reason==='content_filter'?'PHOTO_PROVIDER_FINISH_FILTER':reason==='tool_calls'||reason==='function_call'?'PHOTO_PROVIDER_FINISH_TOOL':'PHOTO_PROVIDER_FINISH_UNKNOWN';
+   refuse(code,502);
+  }
+  if(choice?.message?.tool_calls!==undefined&&(!Array.isArray(choice.message.tool_calls)||choice.message.tool_calls.length)||choice?.message?.function_call!=null)refuse('PHOTO_PROVIDER_FINISH_TOOL',502);
+  if(typeof choice?.message?.content!=='string'||!choice.message.content.trim())refuse('PHOTO_PROVIDER_CONTENT',502);
+  raw=choice.message.content;
+ }else if(response&&typeof response==='object'&&Object.hasOwn(response,'response'))raw=response.response;
  else refuse('PHOTO_PROVIDER_ENVELOPE_INVALID',502);
+ if(raw===null||raw===undefined||typeof raw==='string'&&!raw.trim())refuse('PHOTO_PROVIDER_CONTENT',502);
  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{refuse('PHOTO_PROVIDER_JSON_INVALID',502);}}
- return validatePhotoOutput(raw);
+ const result=validatePhotoOutput(raw);
+ Object.defineProperty(result,MODEL_IDENTITY,{value:modelIdentity,enumerable:false});
+ return result;
 }
 export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={}){
  // Set this attestation only after verifying the actual Workers *Free* plan: its
@@ -56,7 +86,7 @@ export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={
  try{
    // Binding API does not document AbortSignal; timeout ends the local wait only.
    // Reservation remains consumed; no retry, even if the original inference later finishes.
-   response=await Promise.race([env.AI.run(CF_PHOTO_MODEL,args),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new PhotoEstimateError('PHOTO_TIMEOUT')),25000);})]);
+   response=await Promise.race([env.AI.run(CF_PHOTO_MODEL,args),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new PhotoEstimateError('PHOTO_TIMEOUT')),45000);})]);
  }catch(e){
    if(e instanceof PhotoEstimateError)throw e;
    const code=e?.status===429||e?.statusCode===429||(e?.code===3040||e?.code===3036)?'PHOTO_RATE_LIMITED':'PHOTO_PROVIDER_UNAVAILABLE';

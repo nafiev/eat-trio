@@ -45,7 +45,7 @@ function voicePanel(v={}) {
   const available=v.supported===true;
   return `<section class="voice-panel" aria-label="Voice recording">
     <p class="eyebrow">Record your meal description</p>
-    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. Choose Transcribe to send it to the Deepgram Nova-3 speech model, subject to availability. Review the transcript, then choose Analyze description or enter nutrition manually. Nothing is logged until you save.</p>
+    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. Choose Transcribe to send it to Whisper large-v3-turbo hosted by Cloudflare Workers AI, subject to availability. Review the transcript, then choose Analyze description or enter nutrition manually. Nothing is logged until you save.</p>
     <div class="voice-controls">${['idle','error'].includes(status)?action('Record audio','voice-record','primary',available?'':'disabled'):''}
     ${status==='requesting'?action('Cancel','voice-cancel'):''}
     ${status==='recording'?action('Stop recording','voice-stop','primary'):''}

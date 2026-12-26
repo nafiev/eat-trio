@@ -142,3 +142,29 @@ navigation cases, current-target backup/restore, and real cold offline PWA
 after server stop with 26 verified shell assets, six icons, no failed requests.
 Static live server performs no AI inference. Actual free-policy and model
 response verification still gate enabling the provider routes.
+
+
+## Combined A2.2 Lemon + AI candidate — 26 December 2026, 21:41 ICT
+Owner-approved Lemon hero presents three comparable colored intake vessels
+with current personal targets and separate signed energy balance. Final
+candidate browser suite: 48 viewport/percentage cases, 144 pixel checks,
+30 unknown/partial/unset/over-limit states, exact glyph crossing and forced
+colors, 200% reflow; 15 fixed-navigation scenarios, selected-date leap day,
+target persistence and backup restore, mocked media flows and cold offline
+PWA pass. Combined full local verify: 78/78 web, 34/34 mocked backend, 26
+cached shell assets. Exact candidate shell `16c477babe8a64f57657`.
+
+Actual authorized non-personal preview tests uncovered and isolated model
+output metadata mismatch and language issues. Exact pinned Cloudflare Gemma
+request returned a technical `-external` service response label; read-only
+schema for suffixed label is 404. Only exact observed label is normalized,
+not used as a route, and other identities remain rejected. Strict six-field
+JSON schema and explicit portion/uncertainty verification. The same
+previously failing English synthetic description returned 255 kcal, 13 g
+protein, 4 g fiber with item-level quantities and size uncertainty, HTTP 200
+and static service-alias category. Hosted Nova-3 correctly transcribed English
+but twice missed Russian. Cloudflare-hosted Whisper large-v3-turbo selected
+explicitly after actual English and Russian semantic synthetic audio success;
+a Russian word required correction. Nothing is automatically logged. Current
+static public app remains manual until real preview and anonymous production
+browser acceptance. No paid fallback or external credentials.

@@ -23,7 +23,7 @@ export function voiceSupport(env=globalThis){
  if(!env.isSecureContext||typeof env.navigator?.mediaDevices?.getUserMedia!=='function'||typeof env.MediaRecorder!=='function')return false;
  return typeof env.MediaRecorder.isTypeSupported==='function'&&FORMATS.some(t=>env.MediaRecorder.isTypeSupported(t));
 }
-export function createVoiceController({env=globalThis,onChange=()=>{},onTranscript=()=>{},timeoutMs=30000}={}){
+export function createVoiceController({env=globalThis,onChange=()=>{},onTranscript=()=>{},timeoutMs=60000}={}){
  let token=0,session=null,status='idle',message='',transcript='',duration=0;
  const state=()=>({status,message,transcript,duration,audioUrl:session?.audioUrl||'',supported:voiceSupport(env),online:env.navigator?.onLine!==false});
  const emit=()=>onChange(state());
@@ -69,7 +69,7 @@ export function createVoiceController({env=globalThis,onChange=()=>{},onTranscri
   status='transcribing';message='Checking transcription availability…';s.abort=new AbortController();s.deadline=setTimeout(()=>s.abort.abort(),timeoutMs);emit();
   try{
    // No automatic retries. A repeated upload requires a new explicit Transcribe action.
-   const ready=await configured('voice',env.fetch,s.abort.signal);if(session!==s)return false;clearTimeout(s.deadline);
+   const ready=await configured('voice',env.fetch,s.abort.signal,'cloudflare-whisper-v3-turbo');if(session!==s)return false;clearTimeout(s.deadline);
    if(!ready){status='recorded';message='Transcription is not configured or currently unavailable. Keep playing your recording locally, or type instead.';emit();return false;}
    message='Preparing audio locally…';emit();const body=await convertAudio(s.blob,env);if(session!==s)return false;message='Transcribing…';s.deadline=setTimeout(()=>s.abort.abort(),timeoutMs);emit();
    const r=await env.fetch('/api/transcribe',{method:'POST',body,headers:{'Content-Type':'audio/wav','X-EatTrio-Consent':'voice'},signal:s.abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});

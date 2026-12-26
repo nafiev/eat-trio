@@ -323,3 +323,47 @@ fieldset .muted{font-weight:400}
 @media (max-width:480px){.home-date-selector{grid-template-columns:44px minmax(0,1fr) 44px minmax(54px,auto)}}
 
 .target-progress{display:block;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}.hero-bottom .target-progress{color:#fff4d7;font-size:.78rem}
+
+
+/* A2.2 Lemon: the complete intake tile is the vessel. The filled copy uses
+   precisely the same grid cell/box as the original; SVG clips BOTH the
+   background and its dark glyphs to the exact bottom-up fraction. */
+.intake-targets{min-width:0;border-radius:13px;background:linear-gradient(163deg,#7d2bc0 0%,#55249c 100%);padding:12px;color:#fff4d7}
+.intake-targets>h1{color:#fff4d7;font-size:.75rem;margin:0 0 8px;font-weight:400}
+.vessel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.65rem),1fr));gap:5px;min-width:0}
+.target-vessel{display:grid;grid-template:1fr / minmax(0,1fr);isolation:isolate;position:relative;overflow:hidden;border:1px solid #9275bc;border-radius:9px;min-width:0;background:#54269f;color:#fff4d7}
+.vessel-clip{position:absolute;width:0;height:0;pointer-events:none}
+.vessel-copy{grid-area:1/1;display:grid;grid-template-rows:auto auto auto 1fr;align-content:start;gap:4px;min-width:0;min-block-size:7.65rem;padding:8px 7px;overflow-wrap:anywhere;line-height:1.25;color:inherit}
+.vessel-label{font-family:var(--mono);text-transform:uppercase;font-size:.67rem;letter-spacing:0}
+.vessel-value{font-size:clamp(1.2rem,6.65vw,1.625rem);line-height:1.16;letter-spacing:-.045em;color:#fff4d7;font-variant-numeric:tabular-nums;min-width:0}
+.vessel-value small{font-size:.45em;letter-spacing:0}
+.target-kcal .vessel-copy-base .vessel-value{color:#ffd650}
+.target-fiber .vessel-copy-base .vessel-value{color:#e5cef7}
+.vessel-target{font-size:.72rem;line-height:1.3}
+.vessel-status{font-size:.69rem;font-weight:700;align-self:end;line-height:1.25}
+.vessel-status small{display:block;margin-top:.21em;font-size:.95em;font-weight:400}
+.vessel-status .vessel-excess{font-weight:700}
+.vessel-copy-fill{color:#2c1647;background:#ffe64d;pointer-events:none;user-select:none}
+.vessel-copy-fill .vessel-value{color:inherit}
+.target-kcal .vessel-copy-fill{clip-path:url(#target-kcal-fill)}
+.target-protein .vessel-copy-fill{clip-path:url(#target-protein-fill)}
+.target-fiber .vessel-copy-fill{clip-path:url(#target-fiber-fill)}
+/* Reflow rather than shrink numbers at enlarged text, and keep all status
+   strings present. In forced colors, the numerical label remains meaningful. */
+@media(forced-colors:active){.target-vessel{border-color:CanvasText}.vessel-copy-fill{visibility:hidden}.vessel-copy-base,.vessel-copy-base .vessel-value{color:CanvasText}}
+.page-home .balance-card{padding:10px 11px 0;background:var(--surface);color:var(--ink);border:1px solid var(--control-border)}
+.balance-summary{display:flex;align-items:baseline;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.balance-summary .balance-title{color:var(--deep);font-size:.7rem;flex:1 1 7.5rem}
+.balance-summary .balance-figure{margin:0;color:var(--ink);gap:3px;justify-content:flex-end;max-width:100%}
+.balance-summary .balance-figure strong{font-size:clamp(1.18rem,6vw,1.55rem);letter-spacing:-.035em;line-height:1.15}
+.balance-summary .balance-figure>span{font-size:.85rem}
+.page-home .balance-reason{color:var(--secondary);font-size:.76rem;margin:4px 0}
+.page-home .hero-bottom{border-top:1px solid var(--separator);margin-top:7px;padding-top:5px;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.2rem),1fr))}
+.page-home .hero-bottom>div{gap:1px}
+.page-home .hero-bottom .eyebrow{color:var(--secondary);font-size:.65rem}
+.page-home .hero-bottom strong{font-size:.88rem;color:var(--ink);letter-spacing:0}
+.page-home .hero-bottom div>small{color:var(--secondary)}
+.balance-source{padding:5px 0 0;border-top:1px solid var(--separator);margin-top:5px}
+.balance-source .eyebrow{font-size:.66rem;line-height:1.2}
+.balance-source small{display:block;color:var(--secondary);font-size:.68rem;line-height:1.25;overflow-wrap:anywhere}
+.balance-source .btn{min-height:44px;max-width:none;padding:6px 11px}

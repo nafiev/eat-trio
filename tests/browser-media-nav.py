@@ -12,7 +12,7 @@ with sync_playwright() as p:
  cap=True
  def route(r):
   path=r.request.url.split(origin+'/',1)[-1].split('?')[0]
-  if path=='api/capabilities':r.fulfill(json={'voiceConfigured':cap,'photoConfigured':cap});return
+  if path=='api/capabilities':r.fulfill(json={'voiceConfigured':cap,'voiceProvider':'cloudflare-whisper-v3-turbo','photoConfigured':cap});return
   if path=='api/transcribe':
    body=r.request.post_data_buffer;captured.append(('voice',len(body),r.request.headers.get('x-eattrio-consent')));assert body[:4]==b'RIFF' and body[8:12]==b'WAVE';assert struct.unpack_from('<I',body,24)[0]==16000;assert len(body)<=1440044;r.fulfill(json={'text':'Synthetic spoken oats'});return
   if path=='api/analyze-photo':

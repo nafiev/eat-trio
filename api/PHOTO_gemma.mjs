@@ -90,9 +90,37 @@ async function exactFreePrivateEndpoint(fetchImpl,signal){
  if(!candidates.length)refuse('PHOTO_FREE_PRIVATE_UNAVAILABLE');
  return candidates.sort((a,b)=>a.tag.localeCompare(b.tag))[0];
 }
+// Explicit fixed diagnostic vocabulary. Never include provider output, key names,
+ // model labels, raw exception, trace, or arbitrary finish reason in a response.
+const ESTIMATE_DIAGNOSTICS=Object.freeze({
+ PHOTO_PROVIDER_SERIALIZATION:'invalid response serialization',
+ PHOTO_PROVIDER_SIZE:'response size exceeded limit',
+ PHOTO_PROVIDER_MODEL_MISMATCH:'model identity mismatch',
+ PHOTO_PROVIDER_CHOICE_COUNT:'invalid number of response choices',
+ PHOTO_PROVIDER_FINISH_LENGTH:'incomplete response (length limit)',
+ PHOTO_PROVIDER_FINISH_FILTER:'response filtered',
+ PHOTO_PROVIDER_FINISH_TOOL:'unsupported tool response',
+ PHOTO_PROVIDER_FINISH_UNKNOWN:'unverified response completion',
+ PHOTO_PROVIDER_CONTENT:'missing or invalid response content',
+ PHOTO_PROVIDER_ENVELOPE_INVALID:'invalid response envelope',
+ PHOTO_PROVIDER_JSON_INVALID:'invalid JSON response',
+ PHOTO_ESTIMATE_KEYS:'missing or extra estimate fields',
+ PHOTO_ESTIMATE_NAME:'invalid meal name',
+ PHOTO_ESTIMATE_PORTION:'invalid serving explanation',
+ PHOTO_ESTIMATE_UNCERTAINTY:'invalid uncertainty explanation',
+ PHOTO_ESTIMATE_KCAL:'invalid calorie value',
+ PHOTO_ESTIMATE_PROTEIN:'invalid protein value',
+ PHOTO_ESTIMATE_FIBER:'invalid fiber value',
+ PHOTO_ESTIMATE_GENERIC:'insufficient serving or uncertainty details',
+ PHOTO_ESTIMATE_UNKNOWN:'no reliable nutrient estimate'
+});
+export function estimateDiagnostic(code){return typeof code==='string'&&Object.hasOwn(ESTIMATE_DIAGNOSTICS,code)?{code,reason:ESTIMATE_DIAGNOSTICS[code]}:null;}
 export function validatePhotoOutput(value){
  const fields=['name','kcal','protein','fiber','portionLabel','uncertainty'];
- if(!keys(value,fields)||!text(value.name,120)||!text(value.portionLabel,180)||!text(value.uncertainty,600))refuse('PHOTO_ESTIMATE_INVALID',502);
+ if(!keys(value,fields))refuse('PHOTO_ESTIMATE_KEYS',502);
+ if(!text(value.name,120))refuse('PHOTO_ESTIMATE_NAME',502);
+ if(!text(value.portionLabel,180))refuse('PHOTO_ESTIMATE_PORTION',502);
+ if(!text(value.uncertainty,600))refuse('PHOTO_ESTIMATE_UNCERTAINTY',502);
  // Reject only exact hollow labels. Short informative portions (e.g. 1 bowl)
  // and specific uncertainty reasons (e.g. 'Fiber unknown') remain valid.
  const plain=x=>x.normalize('NFKC').toLowerCase().trim().replace(/[.!?…]+$/,'').trim().replace(/\s+/g,' ');
@@ -100,7 +128,7 @@ export function validatePhotoOutput(value){
  const genericUncertainty=/^(?:(?:low|medium|high|moderate)(?: confidence| uncertainty)?|(?:confidence|uncertainty) (?:low|medium|high|moderate)|unknown|uncertain|estimate|approximate|неизвестно|неопределено|(?:низкая|средняя|высокая|умеренная)(?: уверенность| неопределённость| неопределенность)?)$/u;
  if(genericPortion.test(plain(value.portionLabel))||genericUncertainty.test(plain(value.uncertainty)))refuse('PHOTO_ESTIMATE_GENERIC',502);
  const lim={kcal:10000,protein:1000,fiber:1000};
- for(const k of ['kcal','protein','fiber'])if(value[k]!==null&&!(typeof value[k]==='number'&&Number.isFinite(value[k])&&value[k]>=0&&value[k]<=lim[k]))refuse('PHOTO_ESTIMATE_INVALID',502);
+ for(const k of ['kcal','protein','fiber'])if(value[k]!==null&&!(typeof value[k]==='number'&&Number.isFinite(value[k])&&value[k]>=0&&value[k]<=lim[k]))refuse('PHOTO_ESTIMATE_'+k.toUpperCase(),502);
  if(['kcal','protein','fiber'].every(k=>value[k]===null))refuse('PHOTO_ESTIMATE_UNKNOWN',422);
  return Object.fromEntries(fields.map(k=>[k,typeof value[k]==='string'?value[k].trim():value[k]]));
 }

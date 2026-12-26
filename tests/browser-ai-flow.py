@@ -12,7 +12,7 @@ with sync_playwright() as p:
  page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
  def api(r):
   path=r.request.url.split(origin+'/',1)[-1].split('?')[0]
-  if path=='api/capabilities':r.fulfill(json={'voiceConfigured':ready,'photoConfigured':ready,'textConfigured':ready});return
+  if path=='api/capabilities':r.fulfill(json={'voiceConfigured':ready,'voiceProvider':'cloudflare-whisper-v3-turbo','photoConfigured':ready,'textConfigured':ready});return
   if path=='api/transcribe':
    body=r.request.post_data_buffer;assert body[:4]==b'RIFF';assert struct.unpack_from('<I',body,24)[0]==16000
    calls.append(('voice',len(body),r.request.headers.get('x-eattrio-consent')));r.fulfill(json={'text':'I ate two eggs and one apple.'});return
