@@ -1,0 +1,5 @@
+# Android-only bundled Health Connect panel
+
+Copy `native-panel.mjs`, `native-panel.css` and `../../contract/energy-policy.mjs` into the **root of the packaged web assets** next to Phase 1's index.html. In the packaged index only, add a stylesheet in head and `<script type="module" src="./native-panel.mjs"></script>` after the existing app module. Never change the live PWA; code and UI require the exact appassets HTTPS origin and native bridge.
+
+The adapter reads only the existing validated diary via `openStore().read()`. Native snapshots and preference use separate IndexedDB eattrio-health-connect-v1 / days / YYYY-MM-DD|zone. They are not added to the manual diary, its backup or rolling balance. A native balance is a separate preview only, enabled solely by explicit selection and the existing coverage/freshness policy. No source replacement, network, raw records or permission background requests. Native total coverage currently may not be provable: display values as measured but label coverage unverified; no comparison when policy rejects. Android actual permission/aggregation/device acceptance remains pending.

@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.EatTrio" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#7029B9</item>
+        <item name="android:navigationBarColor">#FFF4D7</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#7029B9</item>
+        <item name="android:windowBackground">#FFF4D7</item>
+    </style>
+</resources>
