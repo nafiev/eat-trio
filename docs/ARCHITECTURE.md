@@ -88,3 +88,16 @@ and assumptions; the UI applies only to an unchanged draft and retains the
 explicit review/confirm step. Under provider failure, quota, or offline,
 manual entry and draft recovery remain intact. No live inference is claimed
 until real synthetic provider evidence exists.
+
+
+### Personal daily nutrition targets
+The three positive optional comparison values (kcal intake, grams protein,
+grams fiber) are explicitly set by the user, not medical defaults. The separate
+IndexedDB `state/targets` sibling key preserves the original v1 diary root and
+lets older open clients continue recording without erasing settings. Read,
+change and additive restore of the bundle are atomic. Current targets are a
+reference even for historical selected-day summaries, not claims about past
+goals. Unknown/partial intake is explicit; no signed energy balance is inferred
+from an intake target. A v2 backup envelope is written only when targets are
+configured; the updated reader accepts v1 and v2. V1 import does not clear
+current targets; conflicting non-null goals block the entire restore.

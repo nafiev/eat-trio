@@ -1,4 +1,5 @@
-import {openStore,exportBackup,parseBackup,previewRestore} from './store.js';
+import {openStore,exportBackupBundle,parseBackupBundle,previewRestoreBundle} from './store.js';
+import {EMPTY_TARGETS,targetsFromForm} from './targets.js';
 import {todayKey,timeNow,nowISO,newId,validDate,validateMeal,portionTotals,fmtNumber} from './domain.js';
 import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,saveExpenditure,clearExpenditure,toggleFavorite,pruneAssets,mealSignature} from './journal.js';
 import {renderScreen} from './screens.js';
@@ -10,6 +11,7 @@ import {registerPWA,installStatus,requestInstall} from './pwa.js';
 const app=document.getElementById('app');
 const captureViews=new Set(['photo-source','capture','review','draft-restore']);
 const regularViews=new Set(['home','history','rolling','repeat','expenditure','settings','install','backup']);
+let targets=EMPTY_TARGETS();
 let store,state,date=todayKey(),view='home',activeDraftId=null,notice='',backupIncoming=null,backupPreview=null;
 let pending={},pendingFor=null,pendingRevision=null,inFlightPatch=null,invalidFields=new Set(),timer=null;
 let busy=false,serial=Promise.resolve(),photoSeq=0;
@@ -81,6 +83,8 @@ const byNewest=(a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt));
 const confirmAction=message=>window.confirm(message);
 const errorMessage=e=>{
  const text=String(e?.message||'');
+ if(text==='INVALID_TARGETS')return 'Enter positive numeric targets or leave a field blank.';
+ if(text==='TARGETS_CHANGED')return 'Targets changed in another tab. Reopen Settings before saving.';
  if(text==='QuotaExceededError'||e?.name==='QuotaExceededError'||/ASSET_TOTAL_TOO_LARGE|BACKUP_TOO_LARGE/.test(text))return 'Storage is full or the backup is too large. Existing saved records remain. Export first or free space; retry.';
  if(text==='BACKUP_CONFLICT')return 'Backup conflicts with existing records. Nothing was imported.';
  if(/^(?:INVALID_|UNSUPPORTED_|DUPLICATE_|MISSING_ASSET|ASSET_|INDEXEDDB_|STORE_)/.test(text)) return 'The data could not be saved or validated. Existing records remain. Check the fields or try a verified backup.';
@@ -110,7 +114,7 @@ function render({preserve=false}={}){
  const previous=document.activeElement, field=preserve?previous?.dataset?.draftField:null;
  let selection=null;try{if(field&&typeof previous.selectionStart==='number')selection=[previous.selectionStart,previous.selectionEnd];}catch{}
  const y=window.scrollY;
- const ctx={state:shadow(),date,view,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),photoState:{busy:!!photoRequest,message:photoMessage}};
+ const ctx={state:shadow(),targets,date,view,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),photoState:{busy:!!photoRequest,message:photoMessage}};
  try{app.innerHTML=captureViews.has(view)?renderCapture(ctx):renderScreen(ctx);}
  catch(e){app.replaceChildren();const section=document.createElement('main');section.className='page';const h=document.createElement('h1');h.textContent='Review your local diary';const p=document.createElement('p');p.textContent='A display issue occurred. Saved records remain. Reopen EatTrio or export from a supported browser.';section.append(h,p);app.append(section);console.error('EatTrio render failed.');}
  measureMainNavigation();
@@ -305,15 +309,16 @@ async function perform(action,el){
   if(complete){const meals=state.meals.filter(m=>m.date===key);if(!confirmAction(meals.length?'Mark this date as completely logged? Only a whole-day total can cover it in rolling balance.':'Confirm intentionally zero food intake for this date? A missing log is not zero.'))break;}
   await mutate(s=>markDay(s,key,complete,nowISO(),newId(),expected));render({preserve:true});break;
  }
+ case 'clear-targets': {if(!confirmAction('Clear all personal nutrition targets? Logged food and expenditure remain unchanged.'))break;const bundle=await store.updateTargets(EMPTY_TARGETS(),targets);state=bundle.state;targets=bundle.targets;notice='Targets cleared.';render({preserve:true});break;}
  case 'clear-expenditure': {const expected=state.expenditures.find(e=>e.date===date)??null;if(!confirmAction('Clear the manually recorded expenditure for this date? Balance will become unavailable.'))break;await mutate(s=>clearExpenditure(s,date,expected));notice='Expenditure cleared.';navigate('home',{keepNotice:true});break;}
  case 'export': {
-  await flushPending();const s=await store.read();const bytes=exportBackup(s),url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='eattrio-backup-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  await flushPending();const bundle=await store.readBundle();const bytes=exportBackupBundle(bundle.state,bundle.targets),url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='eattrio-backup-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   notice='Backup download requested. Check your browser’s Downloads and keep the file private.';render({preserve:true});break;
  }
  case 'restore': {
   if(!backupIncoming||!backupPreview||backupPreview.conflicts)break;
-  if(!confirmAction('Add '+backupPreview.added+' new records? Exact duplicates are skipped. Existing records will not be overwritten.'))break;
-  await flushPending();state=await store.restore(backupIncoming);backupIncoming=null;backupPreview=null;notice='Backup imported without replacing existing records.';render({preserve:true});break;
+  if(!confirmAction('Add '+backupPreview.added+' new records and '+backupPreview.targets.added+' target values? Exact duplicates are skipped. Existing records will not be overwritten.'))break;
+  await flushPending();const bundle=await store.restoreBundle(backupIncoming);state=bundle.state;targets=bundle.targets;backupIncoming=null;backupPreview=null;notice='Backup imported without replacing existing records.';render({preserve:true});break;
  }
  case 'cancel-restore': backupIncoming=null;backupPreview=null;notice='Restore cancelled. No records changed.';render({preserve:true});break;
  case 'request-install': {const result=await requestInstall();install=installStatus();notice=result.message||'Check your browser installation controls.';render({preserve:true});break;}
@@ -332,7 +337,7 @@ async function submitExpense(f){
 async function importFile(file){
  if(!file)return;
  if(file.size>36*1024*1024){setNotice('Backup is too large. No records changed.');return;}
- try{const incoming=parseBackup(await file.text());await run(async()=>{await flushPending();const current=await store.read();backupPreview=previewRestore(current,incoming);backupIncoming=incoming;notice=backupPreview.conflicts?'Conflicts found. No records changed.':'Backup validated. Review the import before confirming.';render({preserve:true});});}
+ try{const incoming=parseBackupBundle(await file.text());await run(async()=>{await flushPending();const current=await store.readBundle();backupPreview=previewRestoreBundle(current,incoming);backupIncoming=incoming;notice=backupPreview.conflicts?'Conflicts found. No records changed.':'Backup validated. Review the import before confirming.';render({preserve:true});});}
  catch(e){backupIncoming=null;backupPreview=null;setNotice('Backup rejected. '+errorMessage(e)+' No records changed.');}
 }
 function onAction(el){
@@ -361,18 +366,18 @@ app.addEventListener('change',e=>{
  if(el.id==='backup-file'){importFile(el.files?.[0]);return;}
  if(el.id==='selected-date'){const val=el.value;if(validDate(val)&&val<=todayKey()){run(async()=>{await flushPending();date=val;render();}).catch(e=>setNotice(errorMessage(e)));}}
 });
-app.addEventListener('submit',e=>{if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
+app.addEventListener('submit',e=>{if(e.target.id==='targets-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target),expected={...targets};busy=true;updateBusy();run(async()=>{const bundle=await store.updateTargets(targetsFromForm(values),expected);state=bundle.state;targets=bundle.targets;notice='Personal targets saved.';render({preserve:true});}).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});return;}if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
 window.addEventListener('popstate',e=>{run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});}else{
  if(view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});
  const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId)date=newToday;latestToday=newToday;
- run(async()=>{if(!pendingFor&&store){state=await store.read();if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
+ run(async()=>{if(!pendingFor&&store){const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
 }});
 window.addEventListener('pagehide',()=>{cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
 window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
 window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
 window.addEventListener('eattrio:pwa-status',e=>{install=e.detail||installStatus();if(view==='install'||view==='settings')render({preserve:true});});
 try{
- store=await openStore();state=await store.read();history.replaceState({view:'home'},'');render();
+ store=await openStore();const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;history.replaceState({view:'home'},'');render();
  registerPWA().then(s=>{install=s||installStatus();if(view==='settings'||view==='install')render({preserve:true});}).catch(()=>{});
 }catch(e){app.innerHTML='<main class="page"><h1>EatTrio</h1><p>Local diary storage is unavailable in this browser. No record has been written. Open in a supported browser with site storage enabled.</p></main>';console.error('EatTrio storage initialization failed.');}

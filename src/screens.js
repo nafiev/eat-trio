@@ -1,3 +1,4 @@
+import {EMPTY_TARGETS,targetProgress} from './targets.js';
 import { daySummary,rolling,fmtDate,fmtNumber,fmtSigned,todayKey,dateShift,portionTotals,recentMeals } from './domain.js';
 
 function esc(value=''){
@@ -69,9 +70,15 @@ function expenditureSource(e,date){
   return {label:e.type==='active'?'Active only · Total unavailable':date===todayKey()&&e.coverage==='whole-day'?'Total expenditure · whole-day estimate':'Total expenditure',detail:`Manual · ${dayTime(e.updatedAt)} · ${e.coverage==='so-far'?'So far':date===todayKey()?'Whole-day estimate':'Whole day'}${e.type==='active'?' · '+kcal(e.kcal):''}`};
 }
 function knownValue(s,key){return s.count>0&&s.unknown[key]===s.count?null:s.intake[key];}
-function macroTile(s,key,label,klass){
+export function targetProgressLabel(summary,targets,key){
+ const p=targetProgress(summary,targets,key),unit=key==='kcal'?'kcal':'g';
+ if(p.status==='unset')return 'No target set';
+ if(p.status==='unknown')return 'Target '+fmtNumber(p.target,1)+' '+unit+' · Intake unknown';
+ return (p.status==='partial'?'Known ':'')+fmtNumber(p.actual,1)+' / '+fmtNumber(p.target,1)+' '+unit+' · '+fmtNumber(p.ratio*100)+'%'+(p.status==='partial'?' (partial)':'');
+}
+function macroTile(s,key,label,klass,targets){
   const val=knownValue(s,key),meta=intakeLabel(s,key);
-  return `<section class="macro-tile ${klass}" aria-label="${esc(label)}"><h3 class="eyebrow">${esc(label)}</h3><strong class="macro-value">${number(val,1)} <span>g</span></strong><span class="macro-caption">${esc(meta)}</span></section>`;
+  return `<section class="macro-tile ${klass}" aria-label="${esc(label)}"><h3 class="eyebrow">${esc(label)}</h3><strong class="macro-value">${number(val,1)} <span>g</span></strong><span class="macro-caption">${esc(meta)}</span><span class="target-progress">${esc(targetProgressLabel(s,targets,key))}</span></section>`;
 }
 function quickTile(entry,kind){
   const cap=kind==='favorite'?'Favorite':'Recent';
@@ -96,17 +103,17 @@ export function homeDateSelector(date,today=todayKey()){
  </div>`;
 }
 function home(ctx){
-  const {state,date}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
+  const {state,date,targets}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
   return wrap(ctx,`
     ${homeDateSelector(date)}
     <section class="balance-card" aria-label="${esc(balanceAria(s.balance))}">
       <h1 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h1>
       <div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div>
       ${s.balance===null?`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`:``}
-      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known kcal subtotal':'Logged intake'}</span><strong>${number(knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:s.count===0?'<small>No meals logged</small>':''}</div><div><span class="eyebrow">Total expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
+      <div class="hero-bottom"><div><span class="eyebrow">${s.unknown.kcal>0?'Known kcal subtotal':'Logged intake'}</span><strong>${number(knownValue(s,'kcal'))} <small>kcal</small></strong>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:s.count===0?'<small>No meals logged</small>':''}<small class="target-progress">${esc(targetProgressLabel(s,targets,'kcal'))}</small></div><div><span class="eyebrow">Total expenditure</span><strong>${ex&&ex.type==='total'?number(ex.kcal):'—'} ${ex&&ex.type==='total'?'<small>kcal</small>':''}</strong>${ex&&ex.type==='active'?'<small>Active only</small>':''}</div></div>
     </section>
     <section class="source-row card"><div><div class="eyebrow">${esc(src.label)}</div><strong>${esc(src.detail)}</strong></div>${button('Edit →','nav',{view:'expenditure'},'btn-soft','aria-label="Edit total expenditure"')}</section>
-    <div class="metric-grid">${macroTile(s,'protein','Protein','macro-protein')}${macroTile(s,'fiber','Fiber','macro-fiber')}</div>
+    <div class="metric-grid">${macroTile(s,'protein','Protein','macro-protein',targets)}${macroTile(s,'fiber','Fiber','macro-fiber',targets)}</div>
     ${heading('01','Log food')}
     <div class="capture-grid">${[['photo','Photo + note','camera','btn-gold'],['text','Text','text','btn-outline'],['voice','Voice','mic','btn-outline']].map(([mode,label,glyph,klass])=>`<button type="button" class="btn capture-button ${klass} capture-${mode}" ${actionAttrs('capture',{mode})}>${icon(glyph)}<span>${label}</span></button>`).join('')}</div>
     ${drafts.length?`<section class="draft-row"><div>${icon('doc')}<div><span class="eyebrow">Unfinished draft</span><strong>${esc(drafts[0].name||drafts[0].note||'Meal draft')}</strong>${drafts[0].date!==date?`<small>Draft date: ${esc(fmtDate(drafts[0].date))}</small>`:''}${drafts.length>1?`<small>${drafts.length} saved drafts</small>`:''}</div></div>${button('Resume →','resume',{id:drafts[0].id},'btn-soft')}</section>`:''}
@@ -173,10 +180,12 @@ function repeatScreen(ctx){
 function settingRow(label,description,action,attrs={},glyph='arrow'){
  return `<button type="button" class="setting-row card" ${actionAttrs(action,attrs)}><span><strong>${esc(label)}</strong><small>${esc(description)}</small></span>${icon(glyph)}</button>`;
 }
-function settings(ctx){const {state}=ctx;return wrap(ctx,`
+function settings(ctx){const {state}=ctx,targets=ctx.targets||EMPTY_TARGETS();return wrap(ctx,`
  <div class="brand-caption">3 key nutrition metrics for longevity <span class="eyebrow">Calories · Protein · Fiber</span></div>
  ${title('Settings')}
  <section class="privacy-card"><span class="eyebrow">Your data stays here</span><h2>Local-only by design</h2><p>No account. No cloud diary. This browser stores your entries.</p></section>
+ <section class="card form-card"><h2>Daily nutrition targets</h2><p class="muted">Optional personal values; no recommended defaults. Current targets are used to compare all selected dates, not historical goal records. Calorie intake target is separate from energy expenditure.</p>
+ <form id="targets-form" class="stack">${[['kcal','Calorie intake (kcal)',100000],['protein','Protein (g)',10000],['fiber','Fiber (g)',10000]].map(([k,label,max])=>`<label class="field">${label}<input type="number" min="0.000001" max="${max}" step="any" inputmode="decimal" name="${k}" value="${targets[k]===null?'':esc(targets[k])}" placeholder="Not set"></label>`).join('')}<button type="submit" class="btn btn-primary">Save targets</button></form>${button('Clear all targets','clear-targets',{},'btn-outline',Object.values(targets).every(v=>v===null)?'disabled':'')}</section>
  ${heading('01','App & backup')}
  <div class="stack">${settingRow('Install EatTrio','Add a shortcut or install from your browser','nav',{view:'install'})}${settingRow('Export diary','Download a private backup file','export',{},'doc')}${settingRow('Restore diary','Preview a backup before importing','nav',{view:'backup'},'doc')}</div>
  ${heading('02','Local storage')}
@@ -193,9 +202,9 @@ function install(ctx){
 function backup(ctx){
  const b=ctx.backupPreview,n=b?countOf(b.added):0,dup=b?countOf(b.duplicates):0,conf=b?countOf(b.conflicts):0;
  return wrap(ctx,`${title('Backup & restore','Keep your own private copy. No cloud account is required.')}
-  <section class="card form-card"><h2>Export diary</h2><p>Download a versioned local backup with saved records and supported draft assets. Keep it private.</p>${button('Export backup','export',{},'btn-gold')}</section>
-  <section class="card form-card"><h2>Restore diary</h2><p>Choose a backup and review the additive import. Existing records are not silently replaced.</p><label class="field">Select backup file<input type="file" id="backup-file" accept=".json,application/json" data-action="import-file"></label></section>
-  ${b?`<section class="card restore-preview"><h2>Import preview</h2><dl><div><dt>New records</dt><dd>${n}</dd></div><div><dt>Exact duplicates</dt><dd>${dup}</dd></div><div><dt>Conflicts</dt><dd>${conf}</dd></div></dl><p class="muted">${conf?'A conflict blocks the import. Export your existing diary or choose another backup.':'New records will be added. Exact duplicates will be skipped.'}</p>${button('Confirm additive restore','restore',{},'btn-gold',conf?'disabled':'')}${button('Cancel restore','cancel-restore',{},'btn-outline')}</section>`:''}
+  <section class="card form-card"><h2>Export diary</h2><p>Download a versioned local backup with saved records, personal targets and supported draft assets. Keep it private.</p>${button('Export backup','export',{},'btn-gold')}</section>
+  <section class="card form-card"><h2>Restore diary</h2><p>Choose a backup and review the additive import. Existing records and configured targets are not silently replaced. Older backups without targets preserve your current settings.</p><label class="field">Select backup file<input type="file" id="backup-file" accept=".json,application/json" data-action="import-file"></label></section>
+  ${b?`<section class="card restore-preview"><h2>Import preview</h2><dl><div><dt>New records</dt><dd>${n}</dd></div><div><dt>Exact duplicates</dt><dd>${dup}</dd></div><div><dt>Conflicts</dt><dd>${conf}</dd></div>${b.targets?`<div><dt>New targets</dt><dd>${b.targets.added}</dd></div><div><dt>Matching targets</dt><dd>${b.targets.duplicates}</dd></div><div><dt>Target conflicts</dt><dd>${b.targets.conflicts}</dd></div>`:''}</dl><p class="muted">${conf?'A conflict blocks the import. Export your existing diary or choose another backup.':'New records will be added. Exact duplicates will be skipped.'}</p>${button('Confirm additive restore','restore',{},'btn-gold',conf?'disabled':'')}${button('Cancel restore','cancel-restore',{},'btn-outline')}</section>`:''}
  `,{back:'settings'});
 }
 export function renderScreen(ctx){

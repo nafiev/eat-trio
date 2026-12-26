@@ -113,3 +113,14 @@ transcription output. Cloudflare-hosted Gemma and Nova-3 remain staged pending
 actual Free-plan verification and real synthetic response tests; static demo has
 no active inference. Physical microphone/picker and device install remain
 separate acceptance checks.
+
+
+## Configurable personal targets candidate — 26 December 2026, 20:59 ICT
+Settings accepts optional positive values for calorie intake, protein and
+fiber. No default, individualized recommendation, diagnostic claim, or
+judgment for exceeding a target. Current targets are used as reference for a
+selected date; total expenditure and energy balance remain separate.
+72/72 web unit tests, actual browser persistence after reload, over-target
+125% neutral display, unknown historical intake, v2 backup bytes/clear/restore,
+v1 backwards-compatible import and atomic conflict block verified.
+Candidate shell `7557d9437f28b0077c92`, 26 cached assets. No inference calls.

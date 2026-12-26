@@ -321,3 +321,5 @@ fieldset .muted{font-weight:400}
 @media(max-width:350px){.home-date-selector{gap:4px}.home-date-picker{padding-inline:4px}.home-date-picker::after{display:none}}
 @media(max-width:380px){.home-date-selector .btn:last-child{font-size:.82rem}}
 @media (max-width:480px){.home-date-selector{grid-template-columns:44px minmax(0,1fr) 44px minmax(54px,auto)}}
+
+.target-progress{display:block;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}.hero-bottom .target-progress{color:#fff4d7;font-size:.78rem}

@@ -154,6 +154,21 @@
       ],
       "providerCalls": 0,
       "physicalDevice": false
+    },
+    "targetsCandidate": {
+      "status": "passed-local",
+      "appShellVersion": "7557d9437f28b0077c92",
+      "webUnitTests": {
+        "passed": 72,
+        "total": 72
+      },
+      "browserPersistence": true,
+      "v2Roundtrip": true,
+      "v1PreservesTargets": true,
+      "restoreConflictBlocked": true,
+      "selectedHistoricalDate": true,
+      "providerCalls": 0,
+      "physicalDevice": false
     }
   },
   "features": [
@@ -314,6 +329,18 @@
         "src/domain.js",
         "style.css",
         "tests/browser-date-ux.py"
+      ]
+    },
+    {
+      "id": "personal-nutrition-targets",
+      "state": "staged-not-enabled",
+      "evidence": "optional editable calorie intake, protein and fiber targets; local sibling key persistence; actual 320/390 browser reload, v2 backup round-trip, old v1 import and conflict protection; no invented defaults",
+      "files": [
+        "src/targets.js",
+        "src/store.js",
+        "src/screens.js",
+        "tests/targets.test.mjs",
+        "tests/browser-targets.py"
       ]
     }
   ],

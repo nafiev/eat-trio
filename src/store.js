@@ -1,3 +1,4 @@
+import {EMPTY_TARGETS,validateTargets,mergeTargets} from './targets.js';
 import {inspectImage} from './capture.js';
 // EatTrio: versioned local snapshots, all durable edits in one IndexedDB transaction.
 const VERSION=1;
@@ -115,6 +116,23 @@ export function parseBackup(text){
   for(const k of TABLES)check(raw.counts[k]===data[k].length,'INVALID_BACKUP_COUNTS');
   return data;
 }
+export function exportBackupBundle(state,targets){
+ const settings=validateTargets(targets);if(Object.values(settings).every(v=>v===null))return exportBackup(state);
+ const base=JSON.parse(exportBackup(state));base.schemaVersion=2;base.targets=settings;
+ const result=JSON.stringify(base);check(textSize(result)<=MAX_BACKUP,'BACKUP_TOO_LARGE');return result;
+}
+export function parseBackupBundle(text){
+ check(typeof text==='string'&&text.length<=MAX_BACKUP&&textSize(text)<=MAX_BACKUP,'BACKUP_TOO_LARGE');
+ let raw;try{raw=JSON.parse(text);}catch{fail('INVALID_BACKUP_JSON');}
+ if(raw?.schemaVersion!==2)return {state:parseBackup(text),targets:null};
+ check(exact(raw,['format','schemaVersion','exportedAt','counts','data','targets']),'INVALID_BACKUP_ENVELOPE');
+ const settings=validateTargets(raw.targets);delete raw.targets;raw.schemaVersion=1;
+ return {state:parseBackup(JSON.stringify(raw)),targets:settings};
+}
+export function previewRestoreBundle(current,incoming){
+ const plan=previewRestore(current.state,incoming.state),targetPlan=mergeTargets(current.targets,incoming.targets);
+ return {...plan,conflicts:plan.conflicts+targetPlan.conflicts,targets:targetPlan};
+}
 export function previewRestore(current,incoming){
   const merged=validated(current), source=validated(incoming);
   let added=0,duplicates=0,conflicts=0;
@@ -170,9 +188,26 @@ export async function openStore(name='eattrio-v1'){
       };
     });
   }
+  function runBundle(mode,mutator){
+    return new Promise((resolve,reject)=>{
+      let tx;try{tx=db.transaction('state',mode);}catch(error){reject(error);return;}
+      const os=tx.objectStore('state'),root=os.get('root'),settings=os.get('targets');let result,error;
+      tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(error||tx.error||Error('STORE_TRANSACTION_ABORTED'));
+      settings.onsuccess=()=>{try{
+        const current={state:root.result===undefined?empty():validated(root.result),targets:settings.result===undefined?EMPTY_TARGETS():validateTargets(settings.result)};
+        if(mode==='readonly'){result=current;return;}
+        const next=mutator(current);result={state:validated(next.state),targets:validateTargets(next.targets)};
+        // Separate key: old open tabs write only root and cannot erase targets.
+        os.put(result.state,'root');os.put(result.targets,'targets');
+      }catch(e){error=e;tx.abort();}};
+    });
+  }
   const update=mutator=>{check(typeof mutator==='function','INVALID_MUTATOR');return run('readwrite',mutator);};
   return {
     read:()=>run('readonly'), update, close:()=>db.close(),
+    readBundle:()=>runBundle('readonly'),
+    updateTargets:(targets,expected)=>runBundle('readwrite',current=>{check(JSON.stringify(current.targets)===JSON.stringify(validateTargets(expected)),'TARGETS_CHANGED');return {...current,targets:validateTargets(targets)};}),
+    restoreBundle:incoming=>runBundle('readwrite',current=>{const plan=previewRestoreBundle(current,incoming);check(!plan.conflicts,'BACKUP_CONFLICT');return {state:plan.merged,targets:plan.targets.merged};}),
     restore:incoming=>{const source=validated(incoming);return update(current=>{const plan=previewRestore(current,source);check(!plan.conflicts,'BACKUP_CONFLICT');for(const k of TABLES)current[k]=plan.merged[k];});}
   };
 }
