@@ -1,0 +1,57 @@
+import {VoiceError,transcribeVoice,readBounded,voiceConfigured} from './voice.mjs';
+// Dedicated atomic ledger, global per provider across all browser clients/redeploys.
+// Independent lifetime cap is never silently replenished. A consumed attempt is not refunded.
+export const LIMITS=Object.freeze({voice:{daily:12,calls:60,units:2700},photo:{daily:10,calls:50,units:50}});
+const SQL=`UPDATE eattrio_ai_quota SET lifetime_calls=lifetime_calls+1,lifetime_units=lifetime_units+?1,
+day_calls=CASE WHEN day_utc=?2 THEN day_calls+1 ELSE 1 END,day_utc=?2
+WHERE provider=?3 AND lifetime_calls<?4 AND lifetime_units+?1<=?5
+AND (day_utc<>?2 OR day_calls<?6) RETURNING lifetime_calls`;
+export function quotaReserver(env,clock=()=>new Date()){
+ return async(kind,units)=>{
+  const limit=LIMITS[kind];if(!limit||!Number.isSafeInteger(units)||units<1)throw new VoiceError('AI request is unavailable.',503);
+  if(kind==='photo'&&units!==1||kind==='voice'&&units>45)throw new VoiceError('AI request exceeds the allowed limit.',400);
+  const day=clock().toISOString().slice(0,10);let result;
+  try{result=await env.EATTRIO_AI_QUOTA.prepare(SQL).bind(units,day,kind,limit.calls,limit.units,limit.daily).first();}
+  catch{throw new VoiceError('AI budget could not be verified. Please use manual entry.',503);}
+  if(!result||!Number.isInteger(result.lifetime_calls))throw new VoiceError('The free pilot allowance is unavailable or exhausted. Please use manual entry.',429);
+  return true;
+ };
+}
+export const jsonResponse=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
+ 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
+}});
+function allowedOrigin(url){
+ const host=url.hostname;
+ return url.protocol==='https:'&&(host==='eat-trio.pages.dev'||/^[a-z0-9-]+\.eat-trio\.pages\.dev$/.test(host))&&url.port==='';
+}
+function photoConfigured(env){return env?.EATTRIO_AI_ENABLE==='1'&&env?.EATTRIO_CF_WORKERS_FREE_CONFIRMED==='1'&&typeof env?.AI?.run==='function'&&!!env.EATTRIO_AI_QUOTA;}
+export function makeGateway({fetchImpl=fetch,photoHandler=null,clock=()=>new Date()}={}){
+ return {async fetch(request,env){
+  const url=new URL(request.url);
+  if(!url.pathname.startsWith('/api/'))return env.ASSETS?.fetch?env.ASSETS.fetch(request):jsonResponse({error:'Not found.'},404);
+  if(!allowedOrigin(url)||url.search)return jsonResponse({error:'Request not available.'},403);
+  if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:voiceConfigured(env),photoConfigured:photoConfigured(env),note:'Configured is not a guarantee of provider availability.'});
+  const kind=url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':null;
+  if(!kind)return jsonResponse({error:'Not found.'},404);
+  if(request.method!=='POST')return jsonResponse({error:'POST required.'},405);
+  // A same-origin consent header prevents ordinary cross-site form submission.
+  // It is NOT authentication. Global persistent caps are mandatory even for spoofed clients.
+  if(request.headers.get('Origin')!==url.origin||request.headers.get('X-EatTrio-Consent')!==kind)return jsonResponse({error:'Please confirm the upload inside EatTrio.'},403);
+  try{
+   const reserveQuota=quotaReserver(env,clock);
+   if(kind==='voice')return jsonResponse(await transcribeVoice(request,{env,reserveQuota,fetchImpl}));
+   if(!photoConfigured(env)||typeof photoHandler!=='function')throw new VoiceError('Photo analysis is not configured. Please enter the nutrition values manually.',503);
+   if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid photo request.',400);
+   const contentLength=request.headers.get('Content-Length'),max=2120000;
+   if(contentLength!==null&&(!/^\d+$/.test(contentLength)||Number(contentLength)>max))throw new VoiceError('Photo request too large.',413);
+   let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request.body,max)));}catch(e){if(e instanceof VoiceError)throw e;throw new VoiceError('Invalid photo request.',400);}
+   if(body?.consent!==true)throw new VoiceError('Please confirm the photo upload.',403);
+   return jsonResponse(await photoHandler(body,{env,fetchImpl,reserveQuota}));
+  }catch(e){
+   // Never return provider diagnostic bodies, secrets, or raw errors.
+   if(e instanceof VoiceError)return jsonResponse({error:e.message},e.status);
+   if(e?.name==='Error'&&typeof e.code==='string'&&/^PHOTO_[A-Z_]+$/.test(e.code)){const copy=e.status===429?'Photo analysis allowance or capacity is unavailable. Please enter values manually.':e.status===400?'Photo or note does not meet the safe upload limits. Please adjust it or enter values manually.':e.status===422?'The photo does not support a reliable estimate. Please enter values manually.':'Photo analysis is unavailable. Please enter values manually.';return jsonResponse({error:copy},[400,422,429,502,503].includes(e.status)?e.status:503);}
+   return jsonResponse({error:'AI assistance is unavailable. Your manual diary still works.'},503);
+  }
+ }};
+}

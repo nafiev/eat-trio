@@ -8,7 +8,7 @@ Synthetic demo: 500 kcal/30g protein/10g fiber + 1.5× 300 kcal/15g protein/5g f
 
 A real-browser initial test exposed a draft/photo timing race; fixed stable editor DOM + durable acknowledgement and retested. Independent review identified stale cross-tab writes, completed-day merge and compressed-image header edge cases; covered by red-to-green regressions. A Pages canonical index redirect was reproduced and fixed with exact scoped-root hash verification.
 
-Limitations: no live AI estimate, no remote speech API, actual keyboard dictation/microphone hardware and physical Android/iPhone install still need user verification. No native health integrations, no medical claim. Data is browser-origin specific; use local backup.
+Original release limitations: no live AI estimate or remote speech API; physical Android/iPhone installation unverified. A subsequent dated candidate adds real browser recording and optional provider-bounded interfaces; see the latest verification below. No native health integrations, no medical claim. Data is browser-origin specific; use local backup.
 
 Reproduce:
 
@@ -23,3 +23,9 @@ Reproduce:
     python tests/pwa-actual-browser.py --chrome /path/to/chrome-headless-shell --port 4175
 
 Use only synthetic records.
+
+## Physical feedback follow-up — 26 December 2026
+
+The owner reported misaligned native file controls and rejected keyboard-only dictation. The candidate has equal camera/gallery controls using real file inputs, actual in-app MediaRecorder controls with local playback, explicit consent and validated optional transcription/AI photo API, and durable editable meal review. Main-tab navigation is fixed within the visual viewport with measured content padding; semantic brand buttons return to Today at top and flush pending draft edits before leaving capture/review.
+
+Verified: 60/60 web units, 19/19 backend synthetic units, actual SQLite quota reservation and schema idempotence, and Chromium integration on 320/390/430 px (synthetic microphone and mocked responses). Tests covered actual recording/playback, canonical PCM WAV, capability-false without upload, explicit consent, edited transcript, nullable photo estimate, no auto-log, 15 fixed-navigation viewport/tab cases including landscape and 200% text, five brand navigation cases and capture/review draft recovery. No actual cloud model response is claimed. Physical Android microphone/file chooser and provider behavior require owner re-test. The live static release has no configured provider; no audio or photo is sent if capability is absent.

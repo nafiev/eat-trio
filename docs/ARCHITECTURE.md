@@ -7,7 +7,9 @@ Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time servic
 | src/domain.js | Local calendar labels, portion, known subtotals, balance/coverage, recent templates. |
 | src/journal.js | Draft mutations, receipt-idempotent commit, revision checks, favorites, completion invalidation and asset cleanup. |
 | src/store.js | Atomic versioned IndexedDB snapshot, strict bounded data/image validation and additive backup conflict handling. |
-| src/capture.js | Bounded local file choice, JPEG normalization, editable photo/text/dictation and portion review. |
+| src/capture.js | Bounded local file choice, JPEG normalization, editable photo/text/audio recording and portion review. |
+| src/voice.js / src/photo-ai.js / src/ai-capabilities.js | Transient MediaRecorder, local playback, canonical WAV conversion; explicit consent and validated optional media API, absent configuration fails closed. |
+| api/ | Staged server-only gateway, exact declared provider, bounded uploads, atomic D1 quota, no logs or secret in client; not part of static deployment. |
 | src/screens.js | Daily dashboard, history, rolling, expenditure, repeat, settings/install/restore. |
 | src/app.js | Serialized UI actions, draft acknowledgement, photo generation and stale revision handling. |
 | src/pwa.js / scripts/build.mjs | Installation readiness, content-hashed static shell and safe waiting update. |

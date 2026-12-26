@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createVoiceController,wavFromAudioBuffer,voiceSupport} from '../src/voice.js';
+import {analyzePhoto} from '../src/photo-ai.js';
+const audioBuffer=(duration=1,rate=48000)=>({duration,sampleRate:rate,length:Math.floor(rate*duration),numberOfChannels:1,getChannelData(){return new Float32Array(this.length).fill(.5);}});
+test('bounded mono PCM16 WAV exact header/data 16kHz 45s max',async()=>{const wav=wavFromAudioBuffer(audioBuffer(45.1));assert.equal(wav.type,'audio/wav');assert.equal(wav.size,1440044);const raw=await wav.arrayBuffer(),v=new DataView(raw);assert.equal(v.getUint32(24,true),16000);assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint16(34,true),16);assert.equal(v.getUint32(40,true),1440000);assert.throws(()=>wavFromAudioBuffer(audioBuffer(46)));});
+function fixture({deny=false,online=true,delay=false}={}){
+ let calls=[],stops=0,released;const env={isSecureContext:true,navigator:{onLine:online,mediaDevices:{getUserMedia:()=>deny?Promise.reject(Object.assign(Error('denied'),{name:'NotAllowedError'})):delay?new Promise(r=>released=r):Promise.resolve(stream)}},MediaRecorder:class{static isTypeSupported(){return true;} constructor(){this.state='inactive';this.mimeType='audio/webm;codecs=opus';}start(){this.state='recording';}stop(){this.state='inactive';this.ondataavailable?.({data:new Blob(['fake audio'])});this.onstop?.();}},AudioContext:class{async decodeAudioData(){return audioBuffer(.25);}async close(){}},fetch:async(url,options)=>{if(url==='/api/capabilities')return Response.json({voiceConfigured:true});calls.push({url,options});return new Response(JSON.stringify({text:'Synthetic meal'}),{status:200});}};
+ const stream={getTracks:()=>[{stop:()=>stops++}]};return {env,calls,stops:()=>stops,release:()=>released(stream)};
+}
+test('record stop local, explicit upload once WAV consent, editable transcript only applies after selection',async()=>{
+ const f=fixture(),applied=[];const c=createVoiceController({env:f.env,onTranscript:(text,id)=>applied.push([text,id])});assert.equal(await c.start('draft'),true);assert.equal(await c.start('other'),false);assert.equal(f.calls.length,0);c.stop();assert.equal(c.state().status,'recorded');assert.equal(f.calls.length,0);assert.equal(await c.send('other'),false);assert.equal(await c.send('draft'),true);assert.equal(f.calls.length,1);const {url,options}=f.calls[0];assert.equal(url,'/api/transcribe');assert.equal(options.headers['X-EatTrio-Consent'],'voice');assert.equal(options.body.type,'audio/wav');assert.equal(options.body.size,8044);assert.equal(applied.length,0);c.edit('Edited meal');assert.equal(c.use('draft'),true);assert.deepEqual(applied,[['Edited meal','draft']]);assert.equal(await c.send('draft'),false);assert.ok(f.stops()>0);
+});
+test('denied and unsupported fallback; cancel during permission releases late stream; offline no send',async()=>{
+ const d=fixture({deny:true}),denied=createVoiceController({env:d.env});assert.equal(await denied.start('x'),false);assert.match(denied.state().message,/denied/);assert.equal(voiceSupport({}),false);
+ const a=fixture({delay:true}),cancel=createVoiceController({env:a.env});const start=cancel.start('x');cancel.cancel();a.release();assert.equal(await start,false);assert.equal(a.stops(),1);
+ const o=fixture({online:false}),offline=createVoiceController({env:o.env});await offline.start('x');offline.stop();assert.equal(await offline.send('x'),false);assert.equal(o.calls.length,0);offline.cancel();
+});
+test('photo explicit consent only, exact asset and note, bounded estimate',async()=>{
+ const asset={mime:'image/jpeg',data:'/9j/2Q=='},result={name:'Meal',kcal:150,protein:12,fiber:0,portionLabel:'pictured serving',uncertainty:'approximate'},calls=[];
+ const fetcher=async(url,options)=>{if(url==='/api/capabilities')return Response.json({photoConfigured:true});calls.push({url,options});return new Response(JSON.stringify(result));};
+ await assert.rejects(analyzePhoto({asset,note:'note',consent:false,fetcher}));assert.equal(calls.length,0);
+ assert.deepEqual(await analyzePhoto({asset,note:'note',consent:true,fetcher}),result);
+ assert.deepEqual(JSON.parse(calls[0].options.body),{image:'data:image/jpeg;base64,/9j/2Q==',note:'note',consent:true});assert.equal(calls[0].options.headers['X-EatTrio-Consent'],'photo');
+ await assert.rejects(analyzePhoto({asset,note:'',consent:true,fetcher:async url=>url==='/api/capabilities'?Response.json({photoConfigured:true}):Response.json({...result,kcal:-1})}));
+ await assert.rejects(analyzePhoto({asset,note:'',consent:true,fetcher:async()=>new Response('{}',{status:503})}));
+});
+
+test('static capability fallback blocks POST and retains local recording',async()=>{const f=fixture();f.env.fetch=async(url,o)=>{f.calls.push({url,method:o.method});return new Response('<html>static fallback</html>',{headers:{'Content-Type':'text/html'}});};const c=createVoiceController({env:f.env});await c.start('d');c.stop();assert.equal(await c.send('d'),false);assert.equal(c.state().status,'recorded');assert.deepEqual(f.calls,[{url:'/api/capabilities',method:'GET'}]);c.cancel();const calls=[];await assert.rejects(analyzePhoto({asset:{mime:'image/jpeg',data:'/9j/2Q=='},note:'',consent:true,fetcher:async(url,o)=>{calls.push({url,method:o.method});return Response.json({photoConfigured:false});}}));assert.deepEqual(calls,[{url:'/api/capabilities',method:'GET'}]);});
+
+test('partial provider estimate keeps unknown metrics, rejects all unknown or oversized note',async()=>{const a={mime:'image/jpeg',data:'/9j/2Q=='},r={name:'Meal',kcal:0,protein:null,fiber:null,portionLabel:'serving',uncertainty:'uncertain'},fetcher=async url=>url==='/api/capabilities'?Response.json({photoConfigured:true}):Response.json(r);assert.deepEqual(await analyzePhoto({asset:a,note:'',consent:true,fetcher}),r);await assert.rejects(analyzePhoto({asset:a,note:'x'.repeat(1201),consent:true,fetcher}));r.kcal=null;await assert.rejects(analyzePhoto({asset:a,note:'',consent:true,fetcher}));});
+test('failed voice POST leaves recording available with no automatic retry',async()=>{const f=fixture();f.env.fetch=async(url,o)=>{if(url==='/api/capabilities')return Response.json({voiceConfigured:true});f.calls.push(url);return Response.json({error:'unavailable'},{status:503});};const c=createVoiceController({env:f.env});await c.start('d');c.stop();assert.equal(await c.send('d'),false);assert.equal(c.state().status,'recorded');assert.equal(f.calls.length,1);c.cancel();});

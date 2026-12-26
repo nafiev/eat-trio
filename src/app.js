@@ -3,6 +3,8 @@ import {todayKey,timeNow,nowISO,newId,validDate,validateMeal,portionTotals,fmtNu
 import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,saveExpenditure,clearExpenditure,toggleFavorite,pruneAssets,mealSignature} from './journal.js';
 import {renderScreen} from './screens.js';
 import {renderCapture,prepareImage} from './capture.js';
+import {createVoiceController} from './voice.js';
+import {analyzePhoto} from './photo-ai.js';
 import {registerPWA,installStatus,requestInstall} from './pwa.js';
 
 const app=document.getElementById('app');
@@ -15,6 +17,49 @@ let latestToday=todayKey(),install=installStatus(),lastDraftView='capture';
 const age=new Map(); // generation tokens for requests in this tab; never persisted or sent.
 const own=(obj,k)=>Object.prototype.hasOwnProperty.call(obj,k);
 const currentDraft=()=>state?.drafts.find(d=>d.id===activeDraftId)||null;
+let voiceDraftId=null,voiceLastStatus='';
+const voice=createVoiceController({onChange:v=>{
+ if(view!=='capture'||voiceDraftId!==activeDraftId||currentDraft()?.mode!=='voice')return;
+ if(v.status==='recording'&&voiceLastStatus==='recording'){
+  const t=app.querySelector('[data-voice-timer]');if(t)t.textContent=v.duration+' / 45 sec';return;
+ }
+ voiceLastStatus=v.status;render({preserve:true});
+},onTranscript:(text,id)=>{
+ if(view!=='capture'||id!==activeDraftId||currentDraft()?.mode!=='voice')return false;
+ const field=app.querySelector('[data-draft-field="note"]');if(!field)return false;
+ const combined=field.value.trim()?field.value.trim()+'\n'+text:text;
+ if(combined.length>2000)return false;
+ field.value=combined;draftInput(field);return true;
+}});
+function cancelVoice(){voice.cancel({notify:false});voiceDraftId=null;voiceLastStatus='';}
+let photoRequest=null,photoMessage='';
+function cancelPhotoAnalysis(){if(photoRequest){photoRequest.abort.abort();photoRequest=null;}photoMessage='';}
+async function requestPhotoAnalysis(){
+ if(photoRequest||busy||view!=='capture'||currentDraft()?.mode!=='photo')return;
+ if(navigator.onLine===false){photoMessage='Offline. Enter nutrition manually or reconnect.';render({preserve:true});return;}
+ if((app.querySelector('[data-draft-field="note"]')?.value||'').length>1200){photoMessage='Photo analysis accepts a note of up to 1,200 characters. Shorten your note or enter nutrition manually.';render({preserve:true});return;}
+ if(!confirmAction('Send this meal photo and its optional note to Gemma hosted by Cloudflare Workers AI for nutrition estimation? No other diary data is sent. Estimates may be inaccurate.'))return;
+ const request={id:activeDraftId,abort:new AbortController()};photoRequest=request;photoMessage='';render({preserve:true});
+ const timer=setTimeout(()=>request.abort.abort(),45000);
+ try{
+  const snapshot=await run(async()=>{await flushPending();const d=currentDraft();if(photoRequest!==request||d?.id!==request.id||view!=='capture')return null;const a=state.assets.find(x=>x.id===d.assetId);if(!a)throw Error('No prepared photo');return {draft:structuredClone(d),asset:structuredClone(a)};});
+  if(!snapshot||photoRequest!==request)return;
+  const result=await analyzePhoto({asset:snapshot.asset,note:snapshot.draft.note,consent:true,signal:request.abort.signal});
+  await run(async()=>{
+   if(photoRequest!==request||activeDraftId!==request.id||view!=='capture')return;
+   await flushPending();const d=currentDraft();
+   if(d?.revision!==snapshot.draft.revision||d?.assetId!==snapshot.draft.assetId){photoMessage='Draft changed while estimating. No estimate was applied. Analyze again or enter manually.';return;}
+   if(Object.values(d.base).some(x=>x!==null)&&!confirmAction('Replace existing nutrition numbers with this AI estimate? You can edit them before saving.')){photoMessage='Existing nutrition values unchanged.';return;}
+   const patch={name:d.name.trim()?d.name:result.name.trim(),'portion.amount':1,'portion.baseAmount':1,'portion.unit':'serving','base.kcal':result.kcal,'base.protein':result.protein,'base.fiber':result.fiber,'provenance.kcal':result.kcal===null?'unknown':'estimate','provenance.protein':result.protein===null?'unknown':'estimate','provenance.fiber':result.fiber===null?'unknown':'estimate'};
+   request.applying=true;await mutate(s=>{if(photoRequest!==request)throw Error('Cancelled');return applyDraftPatch(s,d.id,d.revision,patch,nowISO());});
+   if(photoRequest!==request||activeDraftId!==request.id||view!=='capture')return;
+   photoRequest=null;lastDraftView='review';notice='AI estimate for '+result.portionLabel+'. '+result.uncertainty+' Confirm or edit all values before saving.';navigate('review',{keepNotice:true});
+  });
+ }catch{if(photoRequest===request)photoMessage='AI photo analysis is not configured or currently unavailable. No values changed. Enter nutrition manually or try again later.';}
+ finally{clearTimeout(timer);if(photoRequest===request){photoRequest=null;if(view==='capture'&&activeDraftId===request.id)render({preserve:true});}}
+}
+
+
 const byNewest=(a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt));
 const confirmAction=message=>window.confirm(message);
 const errorMessage=e=>{
@@ -34,14 +79,24 @@ function shadow(){
   for(const m of ['kcal','protein','fiber']){if(d.base[m]===null)d.provenance[m]='unknown';else if(d.provenance[m]==='unknown')d.provenance[m]='manual';}
   return s;
 }
+let mainNavResize=null;
+function measureMainNavigation(){
+ mainNavResize?.disconnect();mainNavResize=null;
+ const page=app.querySelector('.page-home,.page-history,.page-settings'),nav=page?.querySelector(':scope > .bottom-nav');
+ if(!nav)return;
+ const measure=()=>{if(nav.isConnected)page.style.setProperty('--main-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');};
+ measure();
+ if(typeof ResizeObserver==='function'){mainNavResize=new ResizeObserver(measure);mainNavResize.observe(nav);}
+}
 function render({preserve=false}={}){
  if(!state)return;
  const previous=document.activeElement, field=preserve?previous?.dataset?.draftField:null;
  let selection=null;try{if(field&&typeof previous.selectionStart==='number')selection=[previous.selectionStart,previous.selectionEnd];}catch{}
  const y=window.scrollY;
- const ctx={state:shadow(),date,view,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null};
+ const ctx={state:shadow(),date,view,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),photoState:{busy:!!photoRequest,message:photoMessage}};
  try{app.innerHTML=captureViews.has(view)?renderCapture(ctx):renderScreen(ctx);}
  catch(e){app.replaceChildren();const section=document.createElement('main');section.className='page';const h=document.createElement('h1');h.textContent='Review your local diary';const p=document.createElement('p');p.textContent='A display issue occurred. Saved records remain. Reopen EatTrio or export from a supported browser.';section.append(h,p);app.append(section);console.error('EatTrio render failed.');}
+ measureMainNavigation();
  if(preserve){window.scrollTo(0,y);if(field){const el=[...app.querySelectorAll('[data-draft-field]')].find(x=>x.dataset.draftField===field);if(el){el.focus({preventScroll:true});if(selection)try{el.setSelectionRange(...selection)}catch{}}}}
  else window.scrollTo(0,0);
  updateBusy();updateSaveStatus();
@@ -67,10 +122,13 @@ function updatePhotoPreview(prepared){
  if(!wrap)return;
  const img=document.createElement('img');img.className='meal-photo';img.src='data:'+prepared.mime+';base64,'+prepared.data;img.alt='Local draft meal photo';img.decoding='async';wrap.replaceChildren(img);
  const replace=app.querySelector('[data-action="replace-photo"]');if(replace)replace.textContent='Replace photo';
+ const analyze=app.querySelector('[data-action="analyze-photo"]');if(analyze)analyze.disabled=false;
 }
 
 function navigate(next,{push=true,keepNotice=false}={}){
  if(!regularViews.has(next)&&!captureViews.has(next))return;
+ if(next!=='capture'||voiceDraftId!==activeDraftId)cancelVoice();
+ if(next!=='capture'||photoRequest&&photoRequest.id!==activeDraftId)cancelPhotoAnalysis();
  if(!keepNotice)notice='';
  if(view!==next&&push)history.pushState({view:next},'');
  view=next;render();
@@ -188,7 +246,7 @@ async function onPhoto(file){
 async function perform(action,el){
  switch(action){
  case 'nav': await flushPending();if(el.dataset.view==='home'&&!captureViews.has(view))date=todayKey();navigate(el.dataset.view);break;
- case 'today': await flushPending();date=todayKey();navigate('home');break;
+ case 'today': await flushPending();activeDraftId=null;invalidFields.clear();date=todayKey();navigate('home');break;
  case 'date': await flushPending();if(validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;navigate('history');}break;
  case 'capture': await newDraft(el.dataset.mode);break;
  case 'resume': {await flushPending();const d=state.drafts.find(x=>x.id===el.dataset.id)||currentDraft();if(d)recoverDraft(d,view!=='draft-restore');break;}
@@ -262,11 +320,22 @@ async function importFile(file){
 function onAction(el){
  if(el.tagName==='INPUT'||el.tagName==='SELECT')return;
  const action=el.dataset.action;if(!action)return;
+ if(action==='analyze-photo'){void requestPhotoAnalysis();return;}
+ if(action==='cancel-photo-analysis'){if(photoRequest?.applying)return;cancelPhotoAnalysis();photoMessage='Analysis cancelled. No values changed.';render({preserve:true});return;}
+ if(action.startsWith('voice-')){
+  if(busy||view!=='capture'||currentDraft()?.mode!=='voice')return;
+  if(action==='voice-record'){voiceDraftId=activeDraftId;void voice.start(activeDraftId);}
+  else if(action==='voice-stop')voice.stop();
+  else if(action==='voice-send')void voice.send(activeDraftId);
+  else if(action==='voice-cancel')voice.cancel();
+  else if(action==='voice-use')voice.use(activeDraftId);
+  return;
+ }
  if(busy)return;busy=true;updateBusy();
  run(()=>perform(action,el)).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});
 }
 app.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;if(el.tagName==='BUTTON')e.preventDefault();onAction(el);});
-app.addEventListener('input',e=>{const el=e.target;if(el.dataset?.draftField&&el.tagName!=='SELECT')draftInput(el);});
+app.addEventListener('input',e=>{const el=e.target;if(el.matches('[data-voice-transcript]')){voice.edit(el.value);return;}if(el.dataset?.draftField&&el.tagName!=='SELECT')draftInput(el);});
 app.addEventListener('change',e=>{
  const el=e.target;
  if(el.dataset?.draftField&&el.tagName==='SELECT')draftInput(el);
@@ -276,13 +345,14 @@ app.addEventListener('change',e=>{
 });
 app.addEventListener('submit',e=>{if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
 window.addEventListener('popstate',e=>{run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')run(()=>flushPending(false)).catch(()=>{});else{
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});}else{
+ if(view==='capture'&&['voice','photo'].includes(currentDraft()?.mode))render({preserve:true});
  const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId)date=newToday;latestToday=newToday;
  run(async()=>{if(!pendingFor&&store){state=await store.read();if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
 }});
-window.addEventListener('pagehide',()=>{run(()=>flushPending(false)).catch(()=>{});});
-window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view))render({preserve:true});});
-window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view))render({preserve:true});});
+window.addEventListener('pagehide',()=>{cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
+window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&currentDraft()?.mode==='voice')render({preserve:true});});
+window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&currentDraft()?.mode==='voice')render({preserve:true});});
 window.addEventListener('eattrio:pwa-status',e=>{install=e.detail||installStatus();if(view==='install'||view==='settings')render({preserve:true});});
 try{
  store=await openStore();state=await store.read();history.replaceState({view:'home'},'');render();

@@ -1,0 +1,60 @@
+/**
+ * Deepgram pre-recorded STT for an explicit, bounded recording only.
+ * No credentials, audio, provider bodies, or transcript are logged here.
+ */
+export const MAX_SECONDS=45, MAX_WAV_BYTES=44+16000*2*MAX_SECONDS;
+const ENDPOINT='https://api.deepgram.com/v1/listen?model=nova-3&language=multi&smart_format=true&mip_opt_out=true&redact_usage=true';
+export class VoiceError extends Error{
+ constructor(message,status=503){super(message);this.status=status;}
+}
+function invalid(){throw new VoiceError('Unsupported recording format. Please record again or type your meal.',400);}
+export function wavDuration(buffer){
+ if(!(buffer instanceof Uint8Array)||buffer.byteLength<44+3200||buffer.byteLength>MAX_WAV_BYTES)invalid();
+ const d=new DataView(buffer.buffer,buffer.byteOffset,buffer.byteLength);
+ const ascii=(offset,s)=>[...s].every((x,i)=>buffer[offset+i]===x.charCodeAt(0));
+ if(!ascii(0,'RIFF')||d.getUint32(4,true)!==buffer.length-8||!ascii(8,'WAVE')||!ascii(12,'fmt ')||
+  d.getUint32(16,true)!==16||d.getUint16(20,true)!==1||d.getUint16(22,true)!==1||
+  d.getUint32(24,true)!==16000||d.getUint32(28,true)!==32000||d.getUint16(32,true)!==2||d.getUint16(34,true)!==16||
+  !ascii(36,'data')||d.getUint32(40,true)!==buffer.length-44||(buffer.length-44)%2!==0)invalid();
+ const seconds=(buffer.length-44)/32000;
+ if(seconds>MAX_SECONDS)invalid();
+ return seconds;
+}
+export async function readBounded(body,limit){
+ if(!body)throw new VoiceError('Request body is missing.',400);
+ const reader=body.getReader();let parts=[],n=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;if(!(value instanceof Uint8Array))throw new VoiceError('Invalid request body.',400);n+=value.byteLength;
+   if(n>limit){await reader.cancel();throw new VoiceError('Recording or image is too large.',413);}parts.push(value);}
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(n);let at=0;for(const b of parts){bytes.set(b,at);at+=b.byteLength;}return bytes;
+}
+export function voiceConfigured(env){
+ return env?.EATTRIO_AI_ENABLE==='1'&&env?.EATTRIO_DEEPGRAM_NO_AUTORECHARGE_CONFIRMED==='1'&&
+  typeof env?.EATTRIO_DEEPGRAM_API_KEY==='string'&&env.EATTRIO_DEEPGRAM_API_KEY.length>=16&&!!env.EATTRIO_AI_QUOTA;
+}
+export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}){
+ if(!voiceConfigured(env))throw new VoiceError('Voice transcription is not configured. You can record a local note and type it manually.',503);
+ if((request.headers.get('Content-Type')||'').toLowerCase().trim()!=='audio/wav')invalid();
+ const length=request.headers.get('Content-Length');
+ if(length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_WAV_BYTES))throw new VoiceError('Recording is too large.',413);
+ const bytes=await readBounded(request.body,MAX_WAV_BYTES);
+ const seconds=wavDuration(bytes);
+ // Reservation happens before inference. Fail closed if persistent quota is unavailable;
+ // no refund or retry for an attempted upstream call (even on a timeout).
+ await reserveQuota('voice',Math.ceil(seconds));
+ let response;
+ try{response=await fetchImpl(ENDPOINT,{method:'POST',headers:{Authorization:'Token '+env.EATTRIO_DEEPGRAM_API_KEY,'Content-Type':'audio/wav'},body:bytes,redirect:'error',signal:AbortSignal.timeout(20000)});}
+ catch{throw new VoiceError('Transcription timed out or could not connect. Type your meal or try later.',503);}
+ if(!response.ok){
+  // Don't expose/log the body or request metadata; do not retry or fall back.
+  if(response.status===402||response.status===429)throw new VoiceError('Free transcription credit or capacity is unavailable. Please type your meal.',503);
+  throw new VoiceError('Transcription is unavailable. Please type your meal.',503);
+ }
+ let json;try{json=JSON.parse(new TextDecoder().decode(await readBounded(response.body,200000)));}catch{throw new VoiceError('Transcription could not be verified. Please type your meal.',503);}
+ const text=json?.results?.channels?.[0]?.alternatives?.[0]?.transcript;
+ if(typeof text!=='string'||text.length>2000)throw new VoiceError('Transcription could not be verified. Please type your meal.',503);
+ const clean=text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,'').trim();
+ if(!clean)throw new VoiceError('No speech was recognized. Record again or type your meal.',422);
+ return {text:clean};
+}

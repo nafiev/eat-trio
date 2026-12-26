@@ -18,7 +18,7 @@ const textField = (label,key,value) => `<label class="field"><span>${e(label)}</
 const dayTime = (d,date) => `<p class="muted">Selected day: ${e((d?.date||date||'').split('-').reverse().join('-'))}${d?.time?` · ${e(d.time)}`:''}</p>`;
 const footer = d => `<div class="button-row">${action('Keep draft and close','back-draft')}${d?action('Discard draft','discard-draft','secondary',`data-id="${e(d.id)}"`):''}</div>`;
 const fmt = n => new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(n);
-const displayMode = d => ({photo:'Photo + note', voice:'Voice dictation', text:'Text meal', manual:'Manual meal',repeat:'Repeat meal'})[d?.mode] || 'Meal';
+const displayMode = d => ({photo:'Photo + note', voice:'Voice recording', text:'Text meal', manual:'Manual meal',repeat:'Repeat meal'})[d?.mode] || 'Meal';
 
 function preview(d, state) {
   const asset = (state.assets ?? []).find(x => x && x.id===d?.assetId);
@@ -33,17 +33,40 @@ function preview(d, state) {
 function sourceScreen(d, state) {
   return `<div class="card"><p class="eyebrow">01 / Photo source</p><h2>Add a meal photo</h2>
     <p>Choose a source. Photos stay on this device.</p>${preview(d,state)}
-    <div class="button-row"><div><label for="camera-file">Take a photo</label><input id="camera-file" type="file" accept="${INPUT_TYPES}" capture="environment"></div>
-    <div><label for="photo-file">Choose from gallery or files</label><input id="photo-file" type="file" accept="${INPUT_TYPES}"></div></div>
+    <div class="photo-source-grid">
+    <label class="photo-choice" for="camera-file"><input id="camera-file" type="file" accept="${INPUT_TYPES}" capture="environment"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg><strong>Take a photo</strong><small>Camera</small></label>
+    <label class="photo-choice" for="photo-file"><input id="photo-file" type="file" accept="${INPUT_TYPES}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg><strong>Choose a photo</strong><small>Gallery or files</small></label>
+    </div>
     <p class="muted">JPEG, PNG or WebP, up to 12 MiB and 25 megapixels. If your camera does not open, try the gallery.</p></div>
     ${action('Continue without a photo','to-review','primary')}${footer(d)}`;
 }
-function captureBody(d,state) {
+function voicePanel(v={}) {
+  const status=v.status||'idle',working=['requesting','recording','finalizing','transcribing'].includes(status);
+  const available=v.supported===true;
+  return `<section class="voice-panel" aria-label="Voice recording">
+    <p class="eyebrow">Record your meal description</p>
+    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. If you choose Transcribe, it is sent to Deepgram Nova-3 for transcription. Review the text before adding it to your diary.</p>
+    <div class="voice-controls">${['idle','error'].includes(status)?action('Record audio','voice-record','primary',available?'':'disabled'):''}
+    ${status==='requesting'?action('Cancel','voice-cancel'):''}
+    ${status==='recording'?action('Stop recording','voice-stop','primary'):''}
+    ${status==='finalizing'?action('Discard recording','voice-cancel'):''}
+    ${status==='recorded'?action('Transcribe','voice-send','primary',v.online===false?'disabled':'')+action('Discard recording','voice-cancel'):''}
+    ${status==='transcribing'?action('Cancel transcription','voice-cancel'):''}
+    ${status==='review'?action('Add transcript to description','voice-use','primary')+action('Discard transcript','voice-cancel'):''}</div>
+    ${status==='recorded'&&typeof v.audioUrl==='string'&&v.audioUrl.startsWith('blob:')?'<audio controls preload="none" src="'+e(v.audioUrl)+'" aria-label="Play recorded audio locally"></audio>':''}
+    ${status==='recording'||status==='recorded'?'<p data-voice-timer class="voice-timer">'+e(v.duration||0)+' / 45 sec</p>':''}
+    <p role="status" class="muted" data-voice-status>${e(v.message||(!available?'Microphone recording is unavailable. You can type below.':v.online===false?'Offline: recording is possible; transcription requires internet.':''))}</p>
+    ${status==='review'?'<label class="field"><span>Review transcript</span><textarea data-voice-transcript rows="4" maxlength="2000">'+e(v.transcript)+'</textarea></label>':''}
+    <p class="muted">You can always type or edit your meal description below.</p>
+    </section>`;
+}
+function captureBody(d,state,voiceState,photoState={}) {
   const photo=d.mode==='photo',voice=d.mode==='voice';
   return `<div class="card">${photo?`<div><div data-photo-preview>${preview(d,state)||'<p class="muted">No photo selected. You can continue manually.</p>'}</div>${action(d.assetId?'Replace photo':'Choose a photo','replace-photo')}</div>`:''}
-    ${voice?`<div class="notice"><strong>Use your keyboard microphone</strong><p>Tap the description field and use the microphone on your phone’s keyboard, if available. Check and edit the resulting text. You can always type instead.</p></div>`:''}
+    ${voice?voicePanel(voiceState):''}
     ${field('Meal name','name','text',d.name,'maxlength="160" autocomplete="off"')}
     ${textField(photo?'Optional note':'Meal description','note',d.note)}
+    ${photo?`<div class="photo-ai-panel"><p class="muted">Photo analysis sends this photo and its optional note to Gemma hosted by Cloudflare Workers AI for an AI estimate (note limit: 1,200 characters). Review all values before saving.</p><div class="voice-controls">${photoState.busy?action('Cancel analysis','cancel-photo-analysis','secondary'):action('Analyze photo','analyze-photo','primary',d.assetId?'':'disabled')}</div><p role="status" class="muted" data-photo-ai-status>${e(photoState.busy?'Analyzing photo…':photoState.message||'Optional; you can enter nutrition manually.')}</p></div>`:''}
     </div>
     <p class="muted">No automatic nutrition estimate is available. Enter known values yourself or leave them unknown.</p>
     ${action('Enter nutrition manually','to-review','primary')}${footer(d)}`;
@@ -94,8 +117,8 @@ export function renderCapture(ctx={}) {
   else if(!draft) body=`<div class="card"><p>No draft to show.</p>${action('Go to today','nav','primary','data-view="home"')}</div>`;
   else if(view==='review') body=review(draft,state);
   else if(view==='draft-restore') body=restored(draft,state);
-  else body=captureBody(draft,state);
-  return `<section class="screen capture-screen" aria-label="${e(heading)}"><div class="row">${navBack()}<span class="eyebrow">EatTrio</span></div><h1>${e(heading)}</h1>${dayTime(draft,date)}
+  else body=captureBody(draft,state,ctx.voiceState,ctx.photoState);
+  return `<section class="screen capture-screen" aria-label="${e(heading)}"><div class="row">${navBack()}<button type="button" class="eyebrow brand-home" data-action="today" aria-label="EatTrio — go to Today">EatTrio</button></div><h1>${e(heading)}</h1>${dayTime(draft,date)}
     ${safeString(notice)?`<p class="notice" role="status" data-capture-notice>${e(notice)}</p>`:''}${draft?`<p class="muted" role="status" data-draft-status>Draft saved on this device.</p>`:''}${safeString(notice).startsWith('Draft not saved')?action('Retry saving draft','retry-draft-save'):''}${body}</section>`;
 }
 

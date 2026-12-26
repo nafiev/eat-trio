@@ -1,0 +1,5 @@
+// Deploy only to the dedicated, quota-bound service after Free is verified.
+// No browser database or server diary; no external model fallback.
+import {makeGateway} from './gateway.mjs';
+import {estimateCloudflareGemmaPhoto} from './PHOTO_cloudflare.mjs';
+export default makeGateway({photoHandler:estimateCloudflareGemmaPhoto});
