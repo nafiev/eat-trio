@@ -9,12 +9,19 @@ from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 
+def poll(page, predicate, arg=None, timeout=15):
+    until=time.monotonic()+timeout
+    while time.monotonic()<until:
+        if page.evaluate(predicate,arg): return
+        time.sleep(.08)
+    raise AssertionError('Timed out waiting for browser state: '+predicate)
+
 def wait_text(page, selector, text):
-    page.wait_for_function("args => document.querySelector(args[0])?.textContent.includes(args[1])",arg=[selector,text])
+    poll(page,"args => document.querySelector(args[0])?.textContent.includes(args[1])",[selector,text])
 
 def ready(page):
     page.evaluate("async()=>{window.__eatTrioTestStatus=(await import('/src/pwa.js')).installStatus;}")
-    page.wait_for_function("window.__eatTrioTestStatus?.().offlineReady === true")
+    poll(page,"()=>window.__eatTrioTestStatus?.().offlineReady === true")
 
 def expenditure(page, value):
     page.locator('[aria-label="Edit total expenditure"]').click()
@@ -35,7 +42,7 @@ def complete_meal(page,kcal,protein,fiber):
     page.locator('.page-home').wait_for()
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--chrome',required=True);ap.add_argument('--port',type=int,default=4175)
+    ap=argparse.ArgumentParser();ap.add_argument('--chrome',default=os.environ.get('EATTRIO_CHROMIUM'),required=not os.environ.get('EATTRIO_CHROMIUM'));ap.add_argument('--port',type=int,default=4175)
     args=ap.parse_args()
     with tempfile.TemporaryDirectory(prefix='eattrio-actual-sw-') as tmp:
         root=Path(tmp)/'snapshot';shutil.copytree(ROOT/'dist',root)
@@ -73,7 +80,7 @@ def main():
                 page.close()
                 page=new_page();page.goto(origin,wait_until='domcontentloaded')
                 ready(page)
-                page.wait_for_function('!!navigator.serviceWorker.controller',timeout=15000)
+                poll(page,'()=>!!navigator.serviceWorker.controller')
                 state=page.evaluate("async()=>(await import('/src/pwa.js')).installStatus()")
                 assert state['cacheVersion']==version
                 # Browser decodes every regular and maskable icon from the actual manifest.
