@@ -72,7 +72,7 @@ All included tests use synthetic fixtures and mocked non-network providers.
 - Hosted voice: set `EATTRIO_VOICE_PROVIDER=cloudflare-nova3` only after actual
   Workers Free verification, private binding and authorized RU/EN synthetic
   voice test. Exact `@cf/deepgram/nova-3` audio raw ReadableStream plus content
-  type, `language:multi`, `mip_opt_out:true`; no direct provider secret or
+  type, `detect_language:true` (without language parameter), `mip_opt_out:true`; no direct provider secret or
   fallback. Same existing voice reservation/canonical WAV/45-second limit.
   HTTP model listed ZDR; free account allocation is shared, not unlimited.
 - Existing direct Deepgram route remains only with its separate previously
@@ -89,3 +89,5 @@ binding parameters are documentation-confirmed, not measured on this account:
 https://developers.cloudflare.com/workers-ai/models/nova-3/
 https://developers.deepgram.com/docs/nova-3-language-prompting
 https://github.com/cloudflare/agents/blob/main/docs/agents/models.md
+
+Cloudflare Gemma photo/text now requests strict six-key JSON schema; provider conformance and RU audio auto-detection require a controlled actual preview test.

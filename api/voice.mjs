@@ -58,7 +58,7 @@ export async function transcribeVoice(request,{env,reserveQuota,fetchImpl=fetch}
  await reserveQuota('voice',Math.ceil(seconds));
  if(voiceProvider(env)==='cloudflare-nova3'){
   let result,timer;
-  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},language:'multi',smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),20000);})]);}
+  try{result=await Promise.race([env.AI.run(CF_VOICE_MODEL,{audio:{body:new Blob([bytes],{type:'audio/wav'}).stream(),contentType:'audio/wav'},detect_language:true,smart_format:true,mip_opt_out:true},{returnRawResponse:true}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new VoiceError('Transcription timed out.',503)),20000);})]);}
   catch{throw new VoiceError('Transcription is unavailable. Please type your meal.',503);}
   finally{clearTimeout(timer);}
   if(result instanceof Response){

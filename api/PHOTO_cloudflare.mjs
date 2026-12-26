@@ -4,6 +4,23 @@ import {PhotoEstimateError, PHOTO_SYSTEM_PROMPT, validatePhotoInput, validatePho
 export const CF_PHOTO_MODEL='@cf/google/gemma-4-26b-a4b-it';
 const refuse=(code,status=503)=>{throw new PhotoEstimateError(code,status)};
 const MAX_RESPONSE=64*1024;
+// Model-specific Cloudflare schema exposes strict JSON-schema response format.
+// Keep nullable nutrients and semantic/size validation independent of provider.
+export function nutritionResponseFormat(){
+ return {type:'json_schema',json_schema:{name:'eattrio_nutrition_estimate',strict:true,schema:{
+  type:'object',additionalProperties:false,
+  properties:{
+   name:{type:'string',description:'Short meal name in the source language.'},
+   kcal:{type:['number','null'],description:'Estimated kilocalories for the stated or visible entire portion; null when unknown.'},
+   protein:{type:['number','null'],description:'Estimated protein grams for the entire portion; null when unknown.'},
+   fiber:{type:['number','null'],description:'Estimated dietary fiber grams for the entire portion; null when unknown.'},
+   portionLabel:{type:'string',description:'Main item quantities and assumed serving basis, not a generic serving label.'},
+   uncertainty:{type:'string',description:'Specific unknown amounts, preparation or ingredient assumptions; not a confidence rating.'}
+  },
+  required:['name','kcal','protein','fiber','portionLabel','uncertainty']
+ }}};
+}
+
 export function resultObject(response){
  let serialized;
  try{serialized=JSON.stringify(response);}catch{refuse('PHOTO_PROVIDER_RESPONSE_INVALID',502);}
@@ -16,8 +33,8 @@ export function resultObject(response){
   if(response.choices.length!==1||response.choices[0]?.finish_reason!=='stop'||typeof response.choices[0]?.message?.content!=='string')refuse('PHOTO_ESTIMATE_INVALID',502);
   raw=response.choices[0].message.content;
  }else if(Object.hasOwn(response??{},'response'))raw=response.response;
- else refuse('PHOTO_ESTIMATE_INVALID',502);
- if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{refuse('PHOTO_ESTIMATE_INVALID',502);}}
+ else refuse('PHOTO_PROVIDER_ENVELOPE_INVALID',502);
+ if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{refuse('PHOTO_PROVIDER_JSON_INVALID',502);}}
  return validatePhotoOutput(raw);
 }
 export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={}){
@@ -29,7 +46,7 @@ export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={
  let permitted;try{permitted=await reserveQuota('photo',1);}catch(e){refuse(e?.status===429?'PHOTO_RATE_LIMITED':'PHOTO_QUOTA_UNAVAILABLE',e?.status===429?429:503);}
  if(permitted!==true)refuse('PHOTO_RATE_LIMITED',429);
  const args={
-  stream:false,store:false,max_completion_tokens:700,chat_template_kwargs:{enable_thinking:false},temperature:0.2,response_format:{type:'json_object'},
+  stream:false,store:false,max_completion_tokens:700,chat_template_kwargs:{enable_thinking:false},temperature:0.2,response_format:nutritionResponseFormat(),
   messages:[
    {role:'system',content:PHOTO_SYSTEM_PROMPT},
    {role:'user',content:[{type:'text',text:'Optional meal description supplied by user: '+JSON.stringify(note)},{type:'image_url',image_url:{url:image}}]}
