@@ -46,3 +46,18 @@ test('all capture headers use approved lockup without replacing Back control',()
   const h=render(view);assert.match(h,/data-action="back-draft"/);assert.match(h,/button[^>]+data-action="today"[^>]+aria-label="EatTrio — go to Today"[^>]*><img[^>]+src="\.\/icons\/brand-lockup.svg"[^>]+alt=""/);
  }
 });
+test('text and voice capture both offer the same separate consent-aware estimation action and manual fallback without mandatory name or numbers',()=>{
+ for(const mode of ['text','voice']){
+  const h=renderCapture({...ctx,view:'capture',state:{drafts:[{...draft,mode,name:'',note:'two eggs and an apple',assetId:null}],assets:[]},voiceState:{supported:true}});
+  assert.match(h,/data-action="analyze-text"/);
+  assert.match(h,/Gemma/);
+  assert.match(h,/data-action="to-review"/);
+  assert.doesNotMatch(h,/No automatic nutrition estimate is available/);
+ }
+});
+test('review makes AI reference portion and assumptions visible without a false measurement claim',()=>{
+ const h=render('review',{...draft,note:'Two eggs\n\nAI estimate assumptions: two large eggs; oil unknown.'});
+ assert.match(h,/AI estimate assumptions/);
+ assert.match(h,/source/);
+ assert.match(h,/data-action="save-meal"/);
+});

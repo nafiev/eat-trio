@@ -46,3 +46,9 @@ test('every normal header uses exact approved lockup in semantic Today button; i
  }
  assert.match(render('install',state()),/src="\.\/icons\/icon.svg" alt=""/);
 });
+test('home date navigation is local, leap-safe and replaces Your day label',async()=>{
+ const {homeDateSelector}=await import('../src/screens.js');const h=homeDateSelector('2024-02-29','2024-03-01');
+ assert.match(h,/data-date="2024-02-28"/);assert.match(h,/data-date="2024-03-01"/);assert.match(h,/29-02-2024/);assert.match(h,/max="2024-03-01"/);
+ const todayHtml=homeDateSelector('2024-03-01','2024-03-01');assert.match(todayHtml,/aria-label="Next day" disabled/);assert.match(todayHtml,/aria-label="Go to today" disabled/);
+ assert.doesNotMatch(render('home',state()),/Your day/);assert.match(render('home',state()),/id="selected-date"/);
+});

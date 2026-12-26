@@ -132,6 +132,28 @@
       "liveBrowserBrandHome": "passed",
       "pageErrors": 0,
       "mediaPosts": 0
+    },
+    "dateAiCandidate": {
+      "status": "passed-local",
+      "appShellVersion": "cb6471bd7375b087aeb7",
+      "webUnitTests": {
+        "passed": 68,
+        "total": 68
+      },
+      "backendMockTests": {
+        "passed": 24,
+        "total": 24
+      },
+      "dateViewportCases": 2,
+      "mediaNavigationCases": 15,
+      "aiBrowserChecks": [
+        "free-form Russian text and editable one-time confirmation",
+        "unconfigured or 429 leaves draft and manual fallback",
+        "real browser synthetic recording, canonical WAV, mocked transcript and estimate",
+        "real synthetic photo picker, normalization and mocked estimate"
+      ],
+      "providerCalls": 0,
+      "physicalDevice": false
     }
   },
   "features": [
@@ -219,7 +241,7 @@
     {
       "id": "gemma-photo-estimation",
       "state": "staged-not-enabled",
-      "evidence": "strict synthetic gateway tests and read-only model capability; no real model response",
+      "evidence": "strict local and browser integration with mocked model response; exact documented model; no actual provider call",
       "files": [
         "src/photo-ai.js",
         "api/PHOTO_cloudflare.mjs",
@@ -234,15 +256,16 @@
     {
       "id": "deepgram-transcription",
       "state": "staged-not-enabled",
-      "evidence": "strict consent, WAV and quota mock tests; no actual transcription",
+      "evidence": "actual browser recording/canonical WAV and mocked transcript followed by text estimation; hosted Nova-3 candidate; no actual provider call",
       "files": [
         "src/voice.js",
         "api/voice.mjs",
-        "api/gateway.test.mjs"
+        "api/gateway.test.mjs",
+        "tests/browser-ai-flow.py"
       ],
       "blockers": [
-        "Authorized dedicated encrypted provider secret absent",
-        "Current credit and no auto-recharge/payment must be verified"
+        "Cloudflare Workers Free account billing state and hosted Nova-3 real multilingual synthetic response must be verified",
+        "Alternative direct Deepgram route needs scoped encrypted key and independently verified credit/no auto-recharge; not an automatic fallback"
       ]
     },
     {
@@ -264,6 +287,33 @@
       "blockers": [
         "Android acceptance",
         "Authorized Apple build/signing environment and physical-device access"
+      ]
+    },
+    {
+      "id": "gemma-text-estimation",
+      "state": "staged-not-enabled",
+      "evidence": "plain-language food quantities in English/Russian, same-origin explicit consent, validated estimate and editable review; actual browser with mocked provider only",
+      "files": [
+        "src/photo-ai.js",
+        "src/capture.js",
+        "api/TEXT_cloudflare.mjs",
+        "api/text.test.mjs",
+        "tests/browser-ai-flow.py"
+      ],
+      "blockers": [
+        "Current Workers Free proof and actual synthetic inference"
+      ]
+    },
+    {
+      "id": "compact-selected-date",
+      "state": "staged-not-enabled",
+      "evidence": "2 actual Chromium mobile-width historical leap-day scenarios; selected date intake, expenditure, edit, completion, delete; Today unaffected",
+      "files": [
+        "src/screens.js",
+        "src/app.js",
+        "src/domain.js",
+        "style.css",
+        "tests/browser-date-ux.py"
       ]
     }
   ],

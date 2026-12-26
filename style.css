@@ -310,3 +310,14 @@ fieldset .muted{font-weight:400}
 .masthead-secondary .brand-lockup,.capture-screen .brand-lockup{width:clamp(116px,38vw,155px)}
 .install-app-icon{display:block;width:88px;height:88px;max-width:100%;object-fit:contain}
 @media(max-width:350px){.masthead-secondary .brand-lockup,.capture-screen .brand-lockup{width:116px}}
+
+/* Compact home civil-day navigation, replacing the former Your day row. */
+.home-date-selector{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px;align-items:stretch;min-width:0}
+.home-date-selector .btn{min-height:44px;padding:4px 8px;min-width:0}
+.home-date-selector .btn:first-child,.home-date-selector .btn:nth-child(3){font-size:1.4rem;padding:0}
+.home-date-picker{padding:4px 7px;gap:4px;justify-content:center}
+.home-date-picker .masthead-date{font-size:.84rem;letter-spacing:-.025em;pointer-events:none}
+.home-date-picker::after{font-size:1rem}
+@media(max-width:350px){.home-date-selector{gap:4px}.home-date-picker{padding-inline:4px}.home-date-picker::after{display:none}}
+@media(max-width:380px){.home-date-selector .btn:last-child{font-size:.82rem}}
+@media (max-width:480px){.home-date-selector{grid-template-columns:44px minmax(0,1fr) 44px minmax(54px,auto)}}

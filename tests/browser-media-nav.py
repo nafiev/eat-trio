@@ -36,7 +36,7 @@ with sync_playwright() as p:
  page.locator('[data-photo-preview] img').wait_for(timeout=10000);page.locator('[data-draft-field="note"]').fill('Synthetic photo note')
  page.get_by_role('button',name='Analyze photo').click();page.locator('[data-draft-field="base.kcal"]').wait_for(timeout=15000)
  assert page.locator('[data-draft-field="base.kcal"]').input_value()=='220';assert page.locator('[data-draft-field="base.protein"]').input_value()=='';assert page.locator('[data-draft-field="provenance.kcal"]').input_value()=='estimate';assert page.locator('[data-draft-field="provenance.protein"]').input_value()=='unknown'
- assert page.get_by_text('AI estimate for pictured serving.',exact=False).count()==1
+ assert page.get_by_text('AI estimate assumptions: pictured serving.',exact=False).count()>=1
  page.locator('.brand-lockup').evaluate('(img)=>img.decode()');page.screenshot(path=str(out/'photo-review-430.png'),full_page=True)
  page.get_by_role('button',name='Discard draft',exact=True).click()
  for width,height,scale in [(320,800,1),(390,844,1),(430,932,1),(844,390,1),(320,800,2)]:

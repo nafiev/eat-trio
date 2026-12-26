@@ -50,3 +50,7 @@ test('robust validation and rejection of future, impossible values and invalid p
  for(const p of [{amount:0,baseAmount:1,unit:'g'},{amount:1,baseAmount:-1,unit:'g'},{amount:Infinity,baseAmount:1,unit:'g'},{amount:'1',baseAmount:1,unit:'g'},{amount:1,baseAmount:1,unit:'oz'}])assert.throws(()=>validatePortion(p));
  for(const m of [meal('m',-1,2,3),meal('m',Infinity,2,3),meal('m','100',2,3),meal('m',100,2,3,{date:'2026-02-30'}),meal('m',100,2,3,{date:'2026-12-27'}),meal('m',100,2,3,{time:'24:00'}),meal('m',100,2,3,{revision:0}),meal('m',null,2,3,{provenance:{kcal:'manual',protein:'manual',fiber:'manual'}})])assert.throws(()=>validateMeal(m,date));
 });
+test('rolling near minimum supported civil date remains unavailable without throwing',()=>{
+ const result=rolling({meals:[],expenditures:[],days:[],drafts:[]},'1900-01-01',7);
+ assert.equal(result.covered,0);assert.equal(result.total,null);assert.equal(result.n,7);
+});

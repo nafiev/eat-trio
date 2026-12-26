@@ -8,7 +8,7 @@ Native ES modules, HTML/CSS, locally bundled fonts, IndexedDB, build-time servic
 | src/journal.js | Draft mutations, receipt-idempotent commit, revision checks, favorites, completion invalidation and asset cleanup. |
 | src/store.js | Atomic versioned IndexedDB snapshot, strict bounded data/image validation and additive backup conflict handling. |
 | src/capture.js | Bounded local file choice, JPEG normalization, editable photo/text/audio recording and portion review. |
-| src/voice.js / src/photo-ai.js / src/ai-capabilities.js | Transient MediaRecorder, local playback, canonical WAV conversion; explicit consent and validated optional media API, absent configuration fails closed. |
+| src/voice.js / src/photo-ai.js / src/ai-capabilities.js | Transient MediaRecorder, local playback, canonical WAV conversion; explicit consent and validated optional text/photo/voice API, absent configuration fails closed. |
 | api/ | Staged server-only gateway, exact declared provider, bounded uploads, atomic D1 quota, no logs or secret in client; not part of static deployment. |
 | src/screens.js | Daily dashboard, history, rolling, expenditure, repeat, settings/install/restore. |
 | src/app.js | Serialized UI actions, draft acknowledgement, photo generation and stale revision handling. |
@@ -75,3 +75,16 @@ do not lower the subtotal by pretending to be a deficit.
 - Security boundaries are enforced by local storage validation and strict
   static CSP. Local-first does not imply encryption against an unlocked or
   compromised device; privacy includes protecting device access and backups.
+
+
+### Optional free-gated estimate pipeline
+The text description and edited speech transcript share a pinned Gemma text
+endpoint; a photo plus optional note uses the pinned Gemma vision endpoint.
+Cloudflare-hosted Nova-3 is an independently bounded proposed transcription
+route. Each request requires explicit action and informed consent, never sends
+the journal or medical history, and must reserve a hard persistent quota
+before inference. Model estimates are nullable approximate reference portions
+and assumptions; the UI applies only to an unchanged draft and retains the
+explicit review/confirm step. Under provider failure, quota, or offline,
+manual entry and draft recovery remain intact. No live inference is claimed
+until real synthetic provider evidence exists.

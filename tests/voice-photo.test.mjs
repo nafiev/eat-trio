@@ -30,3 +30,26 @@ test('static capability fallback blocks POST and retains local recording',async(
 
 test('partial provider estimate keeps unknown metrics, rejects all unknown or oversized note',async()=>{const a={mime:'image/jpeg',data:'/9j/2Q=='},r={name:'Meal',kcal:0,protein:null,fiber:null,portionLabel:'serving',uncertainty:'uncertain'},fetcher=async url=>url==='/api/capabilities'?Response.json({photoConfigured:true}):Response.json(r);assert.deepEqual(await analyzePhoto({asset:a,note:'',consent:true,fetcher}),r);await assert.rejects(analyzePhoto({asset:a,note:'x'.repeat(1201),consent:true,fetcher}));r.kcal=null;await assert.rejects(analyzePhoto({asset:a,note:'',consent:true,fetcher}));});
 test('failed voice POST leaves recording available with no automatic retry',async()=>{const f=fixture();f.env.fetch=async(url,o)=>{if(url==='/api/capabilities')return Response.json({voiceConfigured:true});f.calls.push(url);return Response.json({error:'unavailable'},{status:503});};const c=createVoiceController({env:f.env});await c.start('d');c.stop();assert.equal(await c.send('d'),false);assert.equal(c.state().status,'recorded');assert.equal(f.calls.length,1);c.cancel();});
+
+test('free-form meal description needs no prefilled nutrition; explicit consent and same-origin exact text only',async()=>{
+ const {analyzeText}=await import('../src/photo-ai.js');
+ const result={name:'Eggs and apple',kcal:240,protein:13,fiber:4,portionLabel:'Two large eggs and a medium apple',uncertainty:'Size and preparation assumed'},calls=[];
+ const fetcher=async(url,options)=>{calls.push({url,options});return Response.json(url==='/api/capabilities'?{textConfigured:true}:result);};
+ await assert.rejects(analyzeText({text:'Two eggs and an apple',consent:false,fetcher}));
+ assert.equal(calls.length,0);
+ const phrase='Съел два яйца и одно яблоко';
+ assert.deepEqual(await analyzeText({text:phrase,consent:true,fetcher}),result);
+ assert.equal(calls.length,2);
+ assert.equal(calls[1].url,'/api/analyze-text');
+ assert.equal(calls[1].options.headers['X-EatTrio-Consent'],'text');
+ assert.equal(calls[1].options.credentials,'omit');
+ assert.deepEqual(JSON.parse(calls[1].options.body),{text:phrase,consent:true});
+});
+test('text capability false or malformed/missing estimates fail closed; no retry or false numbers',async()=>{
+ const {analyzeText}=await import('../src/photo-ai.js');let posts=0;
+ await assert.rejects(analyzeText({text:'two eggs',consent:true,fetcher:async(url,o)=>{if(o.method==='POST')posts++;return Response.json({textConfigured:false})}}));
+ assert.equal(posts,0);
+ await assert.rejects(analyzeText({text:'two eggs',consent:true,fetcher:async(url,o)=>{if(o.method==='POST'){posts++;return Response.json({name:'fake'}, {status:200});}return Response.json({textConfigured:true});}}));
+ assert.equal(posts,1);
+ await assert.rejects(analyzeText({text:'  ',consent:true,fetcher:async()=>{throw Error('should not fetch')}}));
+});

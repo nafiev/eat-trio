@@ -32,7 +32,7 @@ function preview(d, state) {
 
 function sourceScreen(d, state) {
   return `<div class="card"><p class="eyebrow">01 / Photo source</p><h2>Add a meal photo</h2>
-    <p>Choose a source. Photos stay on this device.</p>${preview(d,state)}
+    <p>Choose a source. Photos stay on this device unless you explicitly choose AI analysis.</p>${preview(d,state)}
     <div class="photo-source-grid">
     <label class="photo-choice" for="camera-file"><input id="camera-file" type="file" accept="${INPUT_TYPES}" capture="environment"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg><strong>Take a photo</strong><small>Camera</small></label>
     <label class="photo-choice" for="photo-file"><input id="photo-file" type="file" accept="${INPUT_TYPES}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg><strong>Choose a photo</strong><small>Gallery or files</small></label>
@@ -45,7 +45,7 @@ function voicePanel(v={}) {
   const available=v.supported===true;
   return `<section class="voice-panel" aria-label="Voice recording">
     <p class="eyebrow">Record your meal description</p>
-    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. If you choose Transcribe, it is sent to Deepgram Nova-3 for transcription. Review the text before adding it to your diary.</p>
+    <p class="muted">Up to 45 seconds. Audio is held temporarily on this device. Choose Transcribe to send it to the Deepgram Nova-3 speech model, subject to availability. Review the transcript, then choose Analyze description or enter nutrition manually. Nothing is logged until you save.</p>
     <div class="voice-controls">${['idle','error'].includes(status)?action('Record audio','voice-record','primary',available?'':'disabled'):''}
     ${status==='requesting'?action('Cancel','voice-cancel'):''}
     ${status==='recording'?action('Stop recording','voice-stop','primary'):''}
@@ -61,15 +61,14 @@ function voicePanel(v={}) {
     </section>`;
 }
 function captureBody(d,state,voiceState,photoState={}) {
-  const photo=d.mode==='photo',voice=d.mode==='voice';
+  const photo=d.mode==='photo',voice=d.mode==='voice',textAI=voice||d.mode==='text';
   return `<div class="card">${photo?`<div><div data-photo-preview>${preview(d,state)||'<p class="muted">No photo selected. You can continue manually.</p>'}</div>${action(d.assetId?'Replace photo':'Choose a photo','replace-photo')}</div>`:''}
     ${voice?voicePanel(voiceState):''}
-    ${field('Meal name','name','text',d.name,'maxlength="160" autocomplete="off"')}
+    ${field('Meal name (optional)','name','text',d.name,'maxlength="160" autocomplete="off"')}
     ${textField(photo?'Optional note':'Meal description','note',d.note)}
-    ${photo?`<div class="photo-ai-panel"><p class="muted">Photo analysis sends this photo and its optional note to Gemma hosted by Cloudflare Workers AI for an AI estimate (note limit: 1,200 characters). Review all values before saving.</p><div class="voice-controls">${photoState.busy?action('Cancel analysis','cancel-photo-analysis','secondary'):action('Analyze photo','analyze-photo','primary',d.assetId?'':'disabled')}</div><p role="status" class="muted" data-photo-ai-status>${e(photoState.busy?'Analyzing photo…':photoState.message||'Optional; you can enter nutrition manually.')}</p></div>`:''}
+    ${photo||textAI?`<div class="photo-ai-panel"><p class="muted">${photo?'Analyze sends only your selected photo and optional note to':'Analyze sends only your meal description to'} Gemma hosted by Cloudflare Workers AI. Nutrition values are approximate. Review assumptions and edit all values before saving.</p><div class="voice-controls">${photoState.busy?action('Cancel analysis','cancel-photo-analysis','secondary'):action(photo?'Analyze photo':'Analyze description',photo?'analyze-photo':'analyze-text','primary',photo&&!d.assetId?'disabled':'')}</div><p role="status" class="muted" data-photo-ai-status>${e(photoState.busy?'Estimating nutrition…':photoState.message||'Optional; available only online and while the free service has capacity.')}</p></div>`:''}
     </div>
-    <p class="muted">No automatic nutrition estimate is available. Enter known values yourself or leave them unknown.</p>
-    ${action('Enter nutrition manually','to-review','primary')}${footer(d)}`;
+    ${action('Enter nutrition manually','to-review','secondary')}${footer(d)}`;
 }
 function review(d,state) {
   const p=d.portion??{}, amount=p.amount, basis=p.baseAmount, ratio=isValid(amount)&&amount>0&&isValid(basis)&&basis>0?amount/basis:null;

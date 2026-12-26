@@ -1,6 +1,6 @@
 // A static SPA fallback must never be mistaken for a configured private gateway.
 export async function configured(feature,fetcher=globalThis.fetch,signal){
- if(!['voice','photo'].includes(feature))return false;
+ if(!['voice','photo','text'].includes(feature))return false;
  try{
   const r=await fetcher('/api/capabilities',{method:'GET',cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!r.ok||!r.headers?.get('content-type')?.toLowerCase().includes('application/json'))return false;

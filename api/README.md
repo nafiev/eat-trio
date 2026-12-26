@@ -60,3 +60,32 @@ Official sources:
 - https://developers.deepgram.com/reference/speech-to-text/listen-pre-recorded
 
 All included tests use synthetic fixtures and mocked non-network providers.
+
+## Text and hosted voice extension (candidate, no live calls)
+
+- `POST /api/analyze-text`: same-origin JSON `{text,consent:true}`, header
+  `X-EatTrio-Consent:text`; up to 2,000 characters RU/EN, no other fields.
+  Same pinned Cloudflare Gemma model and strict six-key estimate as photo;
+  unknown amounts and nutrients remain explicit, user reviews before logging.
+  Dedicated text table is additive and idempotent, no old cap migration/reset.
+  20 text requests per UTC day, 100 lifetime. No refund on timeout/error.
+- Hosted voice: set `EATTRIO_VOICE_PROVIDER=cloudflare-nova3` only after actual
+  Workers Free verification, private binding and authorized RU/EN synthetic
+  voice test. Exact `@cf/deepgram/nova-3` audio raw ReadableStream plus content
+  type, `language:multi`, `mip_opt_out:true`; no direct provider secret or
+  fallback. Same existing voice reservation/canonical WAV/45-second limit.
+  HTTP model listed ZDR; free account allocation is shared, not unlimited.
+- Existing direct Deepgram route remains only with its separate previously
+  documented free-credit/no-autorecharge attestation; explicit selection
+  `deepgram-direct` (legacy configured deployments may omit selection).
+  No automatic switch between providers, even on failure.
+- Capabilities add `textConfigured` boolean and `voiceProvider` string
+  `cloudflare-nova3`, `deepgram-direct` or null. Neither means inference tested.
+
+Production activation remains blocked until real account Free evidence and
+authorized deploy path, not resolved by source tests. No AI inference calls
+were made during this implementation. Hosted multilingual capability and raw
+binding parameters are documentation-confirmed, not measured on this account:
+https://developers.cloudflare.com/workers-ai/models/nova-3/
+https://developers.deepgram.com/docs/nova-3-language-prompting
+https://github.com/cloudflare/agents/blob/main/docs/agents/models.md

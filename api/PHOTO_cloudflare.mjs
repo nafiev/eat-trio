@@ -4,7 +4,7 @@ import {PhotoEstimateError, PHOTO_SYSTEM_PROMPT, validatePhotoInput, validatePho
 export const CF_PHOTO_MODEL='@cf/google/gemma-4-26b-a4b-it';
 const refuse=(code,status=503)=>{throw new PhotoEstimateError(code,status)};
 const MAX_RESPONSE=64*1024;
-function resultObject(response){
+export function resultObject(response){
  let serialized;
  try{serialized=JSON.stringify(response);}catch{refuse('PHOTO_PROVIDER_RESPONSE_INVALID',502);}
  if(typeof serialized!=='string'||new TextEncoder().encode(serialized).byteLength>MAX_RESPONSE)refuse('PHOTO_PROVIDER_RESPONSE_INVALID',502);
@@ -26,7 +26,7 @@ export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={
  // The gateway must revalidate plan/permissions operationally; this is not a billing query.
  if(env.EATTRIO_CF_WORKERS_FREE_CONFIRMED!=='1'||typeof env.AI?.run!=='function'||typeof reserveQuota!=='function')refuse('PHOTO_DISABLED');
  const {image,note}=validatePhotoInput(input);
- let permitted;try{permitted=await reserveQuota('photo',1);}catch{refuse('PHOTO_QUOTA_UNAVAILABLE');}
+ let permitted;try{permitted=await reserveQuota('photo',1);}catch(e){refuse(e?.status===429?'PHOTO_RATE_LIMITED':'PHOTO_QUOTA_UNAVAILABLE',e?.status===429?429:503);}
  if(permitted!==true)refuse('PHOTO_RATE_LIMITED',429);
  const args={
   stream:false,store:false,max_completion_tokens:700,chat_template_kwargs:{enable_thinking:false},temperature:0.2,response_format:{type:'json_object'},
@@ -42,7 +42,7 @@ export async function estimateCloudflareGemmaPhoto(input,{env={},reserveQuota}={
    response=await Promise.race([env.AI.run(CF_PHOTO_MODEL,args),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new PhotoEstimateError('PHOTO_TIMEOUT')),25000);})]);
  }catch(e){
    if(e instanceof PhotoEstimateError)throw e;
-   const code=e?.status===429||e?.statusCode===429||e?.code===3040?'PHOTO_RATE_LIMITED':'PHOTO_PROVIDER_UNAVAILABLE';
+   const code=e?.status===429||e?.statusCode===429||(e?.code===3040||e?.code===3036)?'PHOTO_RATE_LIMITED':'PHOTO_PROVIDER_UNAVAILABLE';
    refuse(code,code==='PHOTO_RATE_LIMITED'?429:503);
  }finally{clearTimeout(timer);}
  return resultObject(response);

@@ -145,7 +145,7 @@ export function rolling(state,date,n){
   if(!validDate(date)||!Number.isSafeInteger(n)||n<1||n>366)throw new Error('Invalid rolling period.');
   const today=todayKey(),days=[];let total=0,covered=0,comp=0;
   for(let i=1;i<=n;i++){
-    const d=dateShift(date,-i),{summary,reason}=details(state,d,today);
+    let d;try{d=dateShift(date,-i);}catch{break;}const {summary,reason}=details(state,d,today);
     const eligible=d<date&&summary.eligible;const balance=eligible?summary.balance:null;
     days.push({date:d,eligible,balance,reason:eligible?null:reason});
     if(eligible){covered++;const y=balance-comp,t=total+y;comp=(t-total)-y;total=t;}

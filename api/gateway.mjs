@@ -1,7 +1,7 @@
-import {VoiceError,transcribeVoice,readBounded,voiceConfigured} from './voice.mjs';
+import {VoiceError,transcribeVoice,readBounded,voiceConfigured,voiceProvider} from './voice.mjs';
 // Dedicated atomic ledger, global per provider across all browser clients/redeploys.
 // Independent lifetime cap is never silently replenished. A consumed attempt is not refunded.
-export const LIMITS=Object.freeze({voice:{daily:12,calls:60,units:2700},photo:{daily:10,calls:50,units:50}});
+export const LIMITS=Object.freeze({voice:{daily:12,calls:60,units:2700},photo:{daily:10,calls:50,units:50},text:{daily:20,calls:100,units:100}});
 const SQL=`UPDATE eattrio_ai_quota SET lifetime_calls=lifetime_calls+1,lifetime_units=lifetime_units+?1,
 day_calls=CASE WHEN day_utc=?2 THEN day_calls+1 ELSE 1 END,day_utc=?2
 WHERE provider=?3 AND lifetime_calls<?4 AND lifetime_units+?1<=?5
@@ -9,9 +9,9 @@ AND (day_utc<>?2 OR day_calls<?6) RETURNING lifetime_calls`;
 export function quotaReserver(env,clock=()=>new Date()){
  return async(kind,units)=>{
   const limit=LIMITS[kind];if(!limit||!Number.isSafeInteger(units)||units<1)throw new VoiceError('AI request is unavailable.',503);
-  if(kind==='photo'&&units!==1||kind==='voice'&&units>45)throw new VoiceError('AI request exceeds the allowed limit.',400);
+  if((kind==='photo'||kind==='text')&&units!==1||kind==='voice'&&units>45)throw new VoiceError('AI request exceeds the allowed limit.',400);
   const day=clock().toISOString().slice(0,10);let result;
-  try{result=await env.EATTRIO_AI_QUOTA.prepare(SQL).bind(units,day,kind,limit.calls,limit.units,limit.daily).first();}
+  try{result=await env.EATTRIO_AI_QUOTA.prepare(kind==='text'?SQL.replace('eattrio_ai_quota','eattrio_ai_text_quota'):SQL).bind(units,day,kind,limit.calls,limit.units,limit.daily).first();}
   catch{throw new VoiceError('AI budget could not be verified. Please use manual entry.',503);}
   if(!result||!Number.isInteger(result.lifetime_calls))throw new VoiceError('The free pilot allowance is unavailable or exhausted. Please use manual entry.',429);
   return true;
@@ -25,13 +25,13 @@ function allowedOrigin(url){
  return url.protocol==='https:'&&(host==='eat-trio.pages.dev'||/^[a-z0-9-]+\.eat-trio\.pages\.dev$/.test(host))&&url.port==='';
 }
 function photoConfigured(env){return env?.EATTRIO_AI_ENABLE==='1'&&env?.EATTRIO_CF_WORKERS_FREE_CONFIRMED==='1'&&typeof env?.AI?.run==='function'&&!!env.EATTRIO_AI_QUOTA;}
-export function makeGateway({fetchImpl=fetch,photoHandler=null,clock=()=>new Date()}={}){
+export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,clock=()=>new Date()}={}){
  return {async fetch(request,env){
   const url=new URL(request.url);
   if(!url.pathname.startsWith('/api/'))return env.ASSETS?.fetch?env.ASSETS.fetch(request):jsonResponse({error:'Not found.'},404);
   if(!allowedOrigin(url)||url.search)return jsonResponse({error:'Request not available.'},403);
-  if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:voiceConfigured(env),photoConfigured:photoConfigured(env),note:'Configured is not a guarantee of provider availability.'});
-  const kind=url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':null;
+  if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:voiceConfigured(env),voiceProvider:voiceProvider(env),photoConfigured:photoConfigured(env),textConfigured:photoConfigured(env)&&typeof textHandler==='function',note:'Configured is not a guarantee of provider availability.'});
+  const kind=url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':url.pathname==='/api/analyze-text'?'text':null;
   if(!kind)return jsonResponse({error:'Not found.'},404);
   if(request.method!=='POST')return jsonResponse({error:'POST required.'},405);
   // A same-origin consent header prevents ordinary cross-site form submission.
@@ -40,6 +40,15 @@ export function makeGateway({fetchImpl=fetch,photoHandler=null,clock=()=>new Dat
   try{
    const reserveQuota=quotaReserver(env,clock);
    if(kind==='voice')return jsonResponse(await transcribeVoice(request,{env,reserveQuota,fetchImpl}));
+   if(kind==='text'){
+    if(!photoConfigured(env)||typeof textHandler!=='function')throw new VoiceError('Text analysis is not configured.',503);
+    if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid text request.',400);
+    const length=request.headers.get('Content-Length'),max=13000;
+    if(length!==null&&(!/^\d+$/.test(length)||Number(length)>max))throw new VoiceError('Text request too large.',413);
+    let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,max)));}catch(e){if(e instanceof VoiceError)throw e;throw new VoiceError('Invalid text request.',400);}
+    if(body?.consent!==true)throw new VoiceError('Please confirm the text upload.',403);
+    return jsonResponse(await textHandler(body,{env,reserveQuota}));
+   }
    if(!photoConfigured(env)||typeof photoHandler!=='function')throw new VoiceError('Photo analysis is not configured. Please enter the nutrition values manually.',503);
    if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid photo request.',400);
    const contentLength=request.headers.get('Content-Length'),max=2120000;

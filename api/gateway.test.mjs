@@ -88,3 +88,20 @@ test('actual service entry integrates exact Gemma adapter with atomic quota perm
  const r=await entry.fetch(make(),e);assert.equal(r.status,200);assert.deepEqual(await r.json(),fixture);assert.equal(calls,1);
  delete e.EATTRIO_CF_WORKERS_FREE_CONFIRMED;const off=await entry.fetch(make(),e);assert.equal(off.status,503);assert.equal(calls,1);
 });
+
+test('hosted Nova-3 uses exact raw WAV stream and no direct credential/network',async()=>{
+ const e=env();e.EATTRIO_VOICE_PROVIDER='cloudflare-nova3';delete e.EATTRIO_DEEPGRAM_API_KEY;delete e.EATTRIO_DEEPGRAM_NO_AUTORECHARGE_CONFIRMED;
+ let upstream=0,direct=0;e.AI.run=async(model,args,opts)=>{upstream++;assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,1);assert.equal(model,'@cf/deepgram/nova-3');assert.equal(args.audio.contentType,'audio/wav');assert.equal(args.language,'multi');assert.equal(args.mip_opt_out,true);assert.equal(opts.returnRawResponse,true);assert.equal(wavDuration(new Uint8Array(await new Response(args.audio.body).arrayBuffer())),1);return success();};
+ const g=makeGateway({clock,fetchImpl:async()=>{direct++;throw Error('must not call direct');}});
+ const c=await g.fetch(new Request(BASE+'/api/capabilities'),e);assert.equal((await c.json()).voiceProvider,'cloudflare-nova3');
+ const r=await g.fetch(req(),e);assert.equal(r.status,200);assert.deepEqual(await r.json(),{text:'Oats, yogurt and berries.'});assert.equal(upstream,1);assert.equal(direct,0);
+ delete e.EATTRIO_CF_WORKERS_FREE_CONFIRMED;assert.equal((await g.fetch(req(),e)).status,503);assert.equal(upstream,1);assert.equal(direct,0);
+});
+test('hosted voice fails closed without fallback even if direct is configured',async()=>{
+ const e=env();e.EATTRIO_VOICE_PROVIDER='cloudflare-nova3';let direct=0,hosted=0;
+ const g=makeGateway({clock,fetchImpl:async()=>{direct++;return success();}});
+ for(const result of [new Response('private upstream',{status:429}),Response.json({results:{}}),Response.json({results:{channels:[{alternatives:[{transcript:'   '}]}]}})]){
+  e.AI.run=async()=>{hosted++;return result;};const r=await g.fetch(req(),e);assert.ok([422,503].includes(r.status));assert.doesNotMatch(await r.text(),/private upstream/);
+ }
+ assert.equal(hosted,3);assert.equal(direct,0);assert.equal(e.EATTRIO_AI_QUOTA.stats.reservations,3);
+});

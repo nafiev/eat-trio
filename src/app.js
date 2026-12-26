@@ -4,7 +4,7 @@ import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,s
 import {renderScreen} from './screens.js';
 import {renderCapture,prepareImage} from './capture.js';
 import {createVoiceController} from './voice.js';
-import {analyzePhoto} from './photo-ai.js';
+import {analyzePhoto,analyzeText} from './photo-ai.js';
 import {registerPWA,installStatus,requestInstall} from './pwa.js';
 
 const app=document.getElementById('app');
@@ -34,28 +34,45 @@ const voice=createVoiceController({onChange:v=>{
 function cancelVoice(){voice.cancel({notify:false});voiceDraftId=null;voiceLastStatus='';}
 let photoRequest=null,photoMessage='';
 function cancelPhotoAnalysis(){if(photoRequest){photoRequest.abort.abort();photoRequest=null;}photoMessage='';}
-async function requestPhotoAnalysis(){
- if(photoRequest||busy||view!=='capture'||currentDraft()?.mode!=='photo')return;
+async function requestAnalysis(kind){
+ const active=currentDraft();
+ if(photoRequest||busy||view!=='capture'||!active||kind==='photo'&&active.mode!=='photo'||kind==='text'&&!['text','voice'].includes(active.mode))return;
  if(navigator.onLine===false){photoMessage='Offline. Enter nutrition manually or reconnect.';render({preserve:true});return;}
- if((app.querySelector('[data-draft-field="note"]')?.value||'').length>1200){photoMessage='Photo analysis accepts a note of up to 1,200 characters. Shorten your note or enter nutrition manually.';render({preserve:true});return;}
- if(!confirmAction('Send this meal photo and its optional note to Gemma hosted by Cloudflare Workers AI for nutrition estimation? No other diary data is sent. Estimates may be inaccurate.'))return;
- const request={id:activeDraftId,abort:new AbortController()};photoRequest=request;photoMessage='';render({preserve:true});
+ const note=(app.querySelector('[data-draft-field="note"]')?.value||'');
+ const name=(app.querySelector('[data-draft-field="name"]')?.value||'');
+ const description=note.trim()||name.trim();
+ if(kind==='photo'&&note.length>1200){photoMessage='Photo analysis accepts a note of up to 1,200 characters. Shorten it or enter nutrition manually.';render({preserve:true});return;}
+ if(kind==='text'&&!description){photoMessage='Describe what you ate, including quantities if you know them.';render({preserve:true});return;}
+ const voiceStatus=voice.state().status;
+ if(active.mode==='voice'&&['requesting','recording','finalizing','transcribing','review'].includes(voiceStatus)){photoMessage='Finish the recording and add or discard the transcript before analysis.';render({preserve:true});return;}
+ const consent=kind==='photo'?'Send this meal photo and its optional note':'Send this meal description';
+ if(!confirmAction(consent+' to Gemma hosted by Cloudflare Workers AI for nutrition estimation? No other diary data is sent. Estimates may be inaccurate; review assumptions and numbers before saving.'))return;
+ const request={id:activeDraftId,abort:new AbortController(),kind};photoRequest=request;photoMessage='';render({preserve:true});
  const timer=setTimeout(()=>request.abort.abort(),45000);
  try{
-  const snapshot=await run(async()=>{await flushPending();const d=currentDraft();if(photoRequest!==request||d?.id!==request.id||view!=='capture')return null;const a=state.assets.find(x=>x.id===d.assetId);if(!a)throw Error('No prepared photo');return {draft:structuredClone(d),asset:structuredClone(a)};});
+  const snapshot=await run(async()=>{await flushPending();const d=currentDraft();if(photoRequest!==request||d?.id!==request.id||view!=='capture')return null;
+   const a=kind==='photo'?state.assets.find(x=>x.id===d.assetId):null;
+   if(kind==='photo'&&!a)throw Error('No prepared photo');
+   return {draft:structuredClone(d),asset:a?structuredClone(a):null};
+  });
   if(!snapshot||photoRequest!==request)return;
-  const result=await analyzePhoto({asset:snapshot.asset,note:snapshot.draft.note,consent:true,signal:request.abort.signal});
+  const result=kind==='photo'?await analyzePhoto({asset:snapshot.asset,note:snapshot.draft.note,consent:true,signal:request.abort.signal}):
+   await analyzeText({text:snapshot.draft.note.trim()||snapshot.draft.name.trim(),consent:true,signal:request.abort.signal});
   await run(async()=>{
    if(photoRequest!==request||activeDraftId!==request.id||view!=='capture')return;
    await flushPending();const d=currentDraft();
    if(d?.revision!==snapshot.draft.revision||d?.assetId!==snapshot.draft.assetId){photoMessage='Draft changed while estimating. No estimate was applied. Analyze again or enter manually.';return;}
    if(Object.values(d.base).some(x=>x!==null)&&!confirmAction('Replace existing nutrition numbers with this AI estimate? You can edit them before saving.')){photoMessage='Existing nutrition values unchanged.';return;}
-   const patch={name:d.name.trim()?d.name:result.name.trim(),'portion.amount':1,'portion.baseAmount':1,'portion.unit':'serving','base.kcal':result.kcal,'base.protein':result.protein,'base.fiber':result.fiber,'provenance.kcal':result.kcal===null?'unknown':'estimate','provenance.protein':result.protein===null?'unknown':'estimate','provenance.fiber':result.fiber===null?'unknown':'estimate'};
+   const assumptions='AI estimate assumptions: '+result.portionLabel+'. '+result.uncertainty;
+   const combined=d.note.trim()?d.note.trim()+'\n\n'+assumptions:assumptions;
+   // Do not truncate user-provided text. The result notice always displays the assumptions;
+   // if the 2,000-character note is already full, preserve the original unchanged.
+   const patch={name:d.name.trim()?d.name:result.name.trim(),...(combined.length<=2000?{note:combined}:{}),'portion.amount':1,'portion.baseAmount':1,'portion.unit':'serving','base.kcal':result.kcal,'base.protein':result.protein,'base.fiber':result.fiber,'provenance.kcal':result.kcal===null?'unknown':'estimate','provenance.protein':result.protein===null?'unknown':'estimate','provenance.fiber':result.fiber===null?'unknown':'estimate'};
    request.applying=true;await mutate(s=>{if(photoRequest!==request)throw Error('Cancelled');return applyDraftPatch(s,d.id,d.revision,patch,nowISO());});
    if(photoRequest!==request||activeDraftId!==request.id||view!=='capture')return;
-   photoRequest=null;lastDraftView='review';notice='AI estimate for '+result.portionLabel+'. '+result.uncertainty+' Confirm or edit all values before saving.';navigate('review',{keepNotice:true});
+   photoRequest=null;lastDraftView='review';notice=assumptions+' Confirm or edit all values before saving.';navigate('review',{keepNotice:true});
   });
- }catch{if(photoRequest===request)photoMessage='AI photo analysis is not configured or currently unavailable. No values changed. Enter nutrition manually or try again later.';}
+ }catch{if(photoRequest===request)photoMessage='AI estimation did not complete (free capacity, configuration or connection). No values changed. Enter nutrition manually or try again later.';}
  finally{clearTimeout(timer);if(photoRequest===request){photoRequest=null;if(view==='capture'&&activeDraftId===request.id)render({preserve:true});}}
 }
 
@@ -247,6 +264,7 @@ async function perform(action,el){
  switch(action){
  case 'nav': await flushPending();if(el.dataset.view==='home'&&!captureViews.has(view))date=todayKey();navigate(el.dataset.view);break;
  case 'today': await flushPending();activeDraftId=null;invalidFields.clear();date=todayKey();navigate('home');break;
+ case 'home-date': await flushPending();if(view==='home'&&validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;render();}break;
  case 'date': await flushPending();if(validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;navigate('history');}break;
  case 'capture': await newDraft(el.dataset.mode);break;
  case 'resume': {await flushPending();const d=state.drafts.find(x=>x.id===el.dataset.id)||currentDraft();if(d)recoverDraft(d,view!=='draft-restore');break;}
@@ -320,7 +338,7 @@ async function importFile(file){
 function onAction(el){
  if(el.tagName==='INPUT'||el.tagName==='SELECT')return;
  const action=el.dataset.action;if(!action)return;
- if(action==='analyze-photo'){void requestPhotoAnalysis();return;}
+ if(action==='analyze-photo'||action==='analyze-text'){void requestAnalysis(action==='analyze-photo'?'photo':'text');return;}
  if(action==='cancel-photo-analysis'){if(photoRequest?.applying)return;cancelPhotoAnalysis();photoMessage='Analysis cancelled. No values changed.';render({preserve:true});return;}
  if(action.startsWith('voice-')){
   if(busy||view!=='capture'||currentDraft()?.mode!=='voice')return;
@@ -346,13 +364,13 @@ app.addEventListener('change',e=>{
 app.addEventListener('submit',e=>{if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
 window.addEventListener('popstate',e=>{run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});}else{
- if(view==='capture'&&['voice','photo'].includes(currentDraft()?.mode))render({preserve:true});
+ if(view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});
  const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId)date=newToday;latestToday=newToday;
  run(async()=>{if(!pendingFor&&store){state=await store.read();if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
 }});
 window.addEventListener('pagehide',()=>{cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
-window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&currentDraft()?.mode==='voice')render({preserve:true});});
-window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&currentDraft()?.mode==='voice')render({preserve:true});});
+window.addEventListener('online',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
+window.addEventListener('offline',()=>{install=installStatus();if(!captureViews.has(view)||view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});});
 window.addEventListener('eattrio:pwa-status',e=>{install=e.detail||installStatus();if(view==='install'||view==='settings')render({preserve:true});});
 try{
  store=await openStore();state=await store.read();history.replaceState({view:'home'},'');render();

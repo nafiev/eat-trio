@@ -1,4 +1,4 @@
-import { daySummary,rolling,fmtDate,fmtNumber,fmtSigned,todayKey,portionTotals,recentMeals } from './domain.js';
+import { daySummary,rolling,fmtDate,fmtNumber,fmtSigned,todayKey,dateShift,portionTotals,recentMeals } from './domain.js';
 
 function esc(value=''){
   return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -28,7 +28,7 @@ const portionName=entry=>entry?.name?.trim()||'Untitled meal';
 const nutrientLabel=(v,u)=>v===null||v===undefined?'Unknown':`${number(v,1)} ${u}`;
 const heading=(index,label,sub='')=>`<div class="section-heading"><h2 class="eyebrow">${esc(index)} / ${esc(label)}</h2>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>`;
 const nav=(view)=>`<nav class="bottom-nav" aria-label="Main navigation">${[['home','Today'],['history','History'],['settings','Settings']].map(([v,t])=>`<button type="button" class="btn ${view===v?'btn-primary':'btn-outline'}" ${actionAttrs('nav',{view:v})} ${view===v?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
-const header=(date,secondary=false,returnView='home')=>`<header class="masthead ${secondary?'masthead-secondary':''}">${secondary?`<button type="button" class="btn btn-outline back" ${actionAttrs('nav',{view:returnView})} aria-label="Go back">${icon('back')}</button>`:''}<button type="button" class="brand brand-home" data-action="today" aria-label="EatTrio — go to Today"><img class="brand-lockup" src="./icons/brand-lockup.svg" alt="" decoding="async"></button><time class="masthead-date" datetime="${esc(date)}">${esc(fmtDate(date))}</time></header>`;
+const header=(date,secondary=false,returnView='home',view='')=>`<header class="masthead ${secondary?'masthead-secondary':''}">${secondary?`<button type="button" class="btn btn-outline back" ${actionAttrs('nav',{view:returnView})} aria-label="Go back">${icon('back')}</button>`:''}<button type="button" class="brand brand-home" data-action="today" aria-label="EatTrio — go to Today"><img class="brand-lockup" src="./icons/brand-lockup.svg" alt="" decoding="async"></button>${view==='home'?'':`<time class="masthead-date" datetime="${esc(date)}">${esc(fmtDate(date))}</time>`}</header>`;
 const title=(text,desc='')=>`<div class="screen-header"><h1>${esc(text)}</h1>${desc?`<p class="muted">${esc(desc)}</p>`:''}</div>`;
 function notice(n){
   if(!n)return '';
@@ -41,7 +41,7 @@ function footer(view){return nav(view);}
 function wrap(ctx,body,options={}){
   const {date,view}=ctx;
   let secondary=options.secondary??!['home','history','settings'].includes(view);
-  return `<main class="page page-${esc(view)}">${header(date,secondary,options.back||'home')}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
+  return `<main class="page page-${esc(view)}">${header(date,secondary,options.back||'home',view)}${notice(ctx.notice)}${body}${options.noNav?'':footer(view)}</main>`;
 }
 function dailyReason(s,date){
   if(s.count===0&&!(s.complete&&s.eligible))return 'No meals logged. A missing record is not zero intake.';
@@ -86,10 +86,19 @@ function reasonText(reason){if(typeof reason!=='string'||!reason)return 'Not cov
 function dateJump(date){
   return `<label class="date-jump">Diary date <span class="date-input-shell"><span aria-hidden="true">${esc(fmtDate(date))}</span><input id="selected-date" type="date" value="${esc(date)}" max="${todayKey()}" aria-label="Choose diary date"></span></label>`;
 }
+export function homeDateSelector(date,today=todayKey()){
+ const prev=date>'1900-01-01'?dateShift(date,-1):date,next=date<today?dateShift(date,1):date;
+ return `<div class="home-date-selector" aria-label="Diary date navigation">
+  ${button('‹','home-date',{date:prev},'btn-outline','aria-label="Previous day" '+(prev===date?'disabled':''))}
+  <label class="date-input-shell home-date-picker" aria-label="Choose diary date"><time class="masthead-date" datetime="${esc(date)}" aria-hidden="true">${esc(fmtDate(date))}</time><input id="selected-date" type="date" value="${esc(date)}" min="1900-01-01" max="${esc(today)}" aria-label="Choose diary date"></label>
+  ${button('›','home-date',{date:next},'btn-outline','aria-label="Next day" '+(next===date?'disabled':''))}
+  ${button('Today','today',{},'btn-soft','aria-label="Go to today" '+(date===today?'disabled':''))}
+ </div>`;
+}
 function home(ctx){
   const {state,date}=ctx;const s=daySummary(state,date),ex=s.expenditure,src=expenditureSource(ex,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
   return wrap(ctx,`
-    <div class="home-dayline"><span class="eyebrow">${date===todayKey()?'Your day':esc(titleDate(date))}</span>${date!==todayKey()?button('Today','today',{},'btn-soft'):`<span class="muted">${navigatorOnline()?'':'Offline · local diary'}</span>`}</div>
+    ${homeDateSelector(date)}
     <section class="balance-card" aria-label="${esc(balanceAria(s.balance))}">
       <h1 class="eyebrow balance-title">${esc(balanceLabel(s,date))}</h1>
       <div class="balance-figure"><strong>${s.balance===null?'—':esc(fmtSigned(s.balance))}</strong><span>kcal</span></div>

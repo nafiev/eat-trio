@@ -81,3 +81,35 @@ brand, verified its exact digest, navigated History → brand → Today/top,
 and reported no overflow, page errors or media POST. The public demo still
 has no active Functions or remote AI provider. Actual phone installation
 and native platform/Health Connect integration remain separate tests.
+
+
+## Selected-day navigation and shared AI estimation candidate — 26 December 2026, 20:53 ICT
+
+The owner requested a compact date selector instead of the redundant Your day
+label, and a single reviewable nutrition-estimation flow for photo, plain-language
+text, and the edited transcript of a local recording. Historical day operations
+use local calendar labels: previous/next/calendar/Today, no future date;
+intake/expenditure, completion, edits and deletion are scoped to the selected
+date; rolling windows precede the selected date. Brand and explicit Today return
+to the actual local current day.
+
+The user need not supply a meal name or numeric nutrition fields to request
+an estimate. A separate consent action sends only the selected normalized photo
+and optional note, or the chosen text description, through the same-origin API.
+The result is approximate for the assumed full reference portion. Review/edit
+all three nullable metrics, sources and portion, then save exactly once.
+A reviewed transcript becomes a description; speech upload and subsequent
+text analysis are separate explicit actions. Manual entry is always possible.
+
+Local suite: 68/68 web and 24/24 mocked backend; exact static shell
+`cb6471bd7375b087aeb7`, 25 cached assets; 2 actual Chromium historical-date
+scenarios at 320/390 px (leap day, add/edit/delete and expenditure isolation),
+15 fixed navigation/geometry scenarios plus brand/draft recovery; actual
+MediaRecorder and WAV conversion, synthetic image selection/normalization and
+Russian/English text with mocked API, explicit save/draft recovery,
+fail-closed capability and 429 fallback. Additive SQLite quota migration retains
+previous counters. No real provider calls made. No fabricated nutrition or
+transcription output. Cloudflare-hosted Gemma and Nova-3 remain staged pending
+actual Free-plan verification and real synthetic response tests; static demo has
+no active inference. Physical microphone/picker and device install remain
+separate acceptance checks.
