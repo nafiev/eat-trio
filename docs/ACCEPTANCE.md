@@ -69,3 +69,15 @@ icons and the lockup after a fresh offline navigation, with zero failed or
 third-party requests and no JavaScript errors. No live provider, actual
 phone install or real Health Connect data is claimed. Live deployment
 readback is recorded separately in STATUS.json.
+
+Live verification completed: [source commit 3f3ad3c](https://github.com/nafiev/eat-trio/commit/3f3ad3c0f15d1a6fe5339408c985149147cfa67d),
+[standard-runner CI PASS](https://github.com/nafiev/eat-trio/actions/runs/51954109898)
+(62/62 web, 19/19 backend mocked tests, zero retained artifacts and zero provider calls).
+The canonical static Pages deployment 0764c3af-0ae9-4965-bafc-7b550e02aeaa
+serves all 26/26 anonymous HTTPS files with exact SHA-256 matches, 619,436
+bytes. The live SVG byte digest exactly matches the original approved
+lockup. Real remote Chromium on a fresh 390px mobile viewport decoded the
+brand, verified its exact digest, navigated History → brand → Today/top,
+and reported no overflow, page errors or media POST. The public demo still
+has no active Functions or remote AI provider. Actual phone installation
+and native platform/Health Connect integration remain separate tests.

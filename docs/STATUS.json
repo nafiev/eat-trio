@@ -12,25 +12,25 @@
   "publicDemo": {
     "url": "https://eat-trio.pages.dev/",
     "type": "static-pwa",
-    "sourceRevision": "ac8b02a3d8ff8b6e982ee1a78529bc50441479c2",
-    "appShellVersion": "e0fb34075e9672207ba3",
-    "serviceWorkerSha256": "bdc704c39d78160c171ae1b496edd7446b15a2214cb7d19a864e8f6d281a7954",
-    "deploymentId": "97c49627-9356-46be-bac8-ab67a33bf726",
-    "verifiedAtUtc": "2026-12-26T11:57:00Z",
+    "sourceRevision": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
+    "appShellVersion": "7259d0a868360be66b68",
+    "serviceWorkerSha256": "80135636be29c2d850f0e42b474674409459a1b1d57e4c427724ee87a40b0a78",
+    "deploymentId": "0764c3af-0ae9-4965-bafc-7b550e02aeaa",
+    "verifiedAtUtc": "2026-12-26T13:28:23Z",
     "anonymousExactAssets": {
-      "matched": 25,
-      "total": 25,
-      "bytes": 687964
+      "matched": 26,
+      "total": 26,
+      "bytes": 619436
     },
     "functionsEnabled": false,
-    "rollbackDeploymentId": "50898066-0760-4312-8efb-4cbf4364acc1"
+    "rollbackDeploymentId": "97c49627-9356-46be-bac8-ab67a33bf726"
   },
   "verification": {
     "command": "npm run verify",
-    "sourceBaseline": "ac8b02a3d8ff8b6e982ee1a78529bc50441479c2",
+    "sourceBaseline": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
     "localWebUnitTests": {
-      "passed": 60,
-      "total": 60,
+      "passed": 62,
+      "total": 62,
       "type": "synthetic"
     },
     "localBackendUnitTests": {
@@ -89,22 +89,22 @@
     },
     "hostedWeb": {
       "status": "passed",
-      "sourceRevision": "8a9645e4acbec1c3d2aa2f0c2b4f35a5dcf027b9",
-      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51946352400",
-      "completedAtUtc": "2026-12-26T12:16:12Z",
+      "sourceRevision": "3f3ad3c0f15d1a6fe5339408c985149147cfa67d",
+      "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51954109898",
+      "completedAtUtc": "2026-12-26T13:25:37Z",
       "runner": "standard ubuntu-24.04 public repository",
       "webTests": {
-        "passed": 60,
-        "total": 60
+        "passed": 62,
+        "total": 62
       },
       "backendMockTests": {
         "passed": 19,
         "total": 19
       },
       "syntaxFailures": 0,
-      "cachedAssets": 24,
-      "generatedFiles": 26,
-      "appShellVersion": "e0fb34075e9672207ba3",
+      "cachedAssets": 25,
+      "generatedFiles": 27,
+      "appShellVersion": "7259d0a868360be66b68",
       "providerCalls": 0,
       "artifacts": 0
     },
@@ -125,7 +125,13 @@
       "offlineActualPwa": "passed",
       "decodedManifestIcons": 6,
       "providerCalls": 0,
-      "physicalDevice": false
+      "physicalDevice": false,
+      "liveStaticDeployment": "passed",
+      "liveAnonymousHttpsFiles": 26,
+      "liveBrowserBrandViewport390": "passed",
+      "liveBrowserBrandHome": "passed",
+      "pageErrors": 0,
+      "mediaPosts": 0
     }
   },
   "features": [
@@ -318,6 +324,9 @@
     "candidateAppShellVersion": "7259d0a868360be66b68",
     "candidateServiceWorkerSha256": "80135636be29c2d850f0e42b474674409459a1b1d57e4c427724ee87a40b0a78",
     "candidateLocalVerification": "passed",
-    "liveDeploymentVerification": "pending"
+    "liveDeploymentVerification": "passed",
+    "liveBrowser": "passed",
+    "liveLockupSha256": "5fadac363516793a8a58d7799c20ce023151e041978337284f9377930d6bf8db",
+    "liveAnonymousAssetCount": 26
   }
 }
