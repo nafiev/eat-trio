@@ -1,5 +1,7 @@
 import {EMPTY_TARGETS,STARTER_TARGETS,validateTargets,mergeTargets} from './targets.js';
 import {inspectImage} from './capture.js';
+import {EMPTY_ADAPTIVE,validateAdaptive,validateProfile,validateOverride,hasAdaptive,mergeAdaptive,savedManualFor} from './adaptive.js';
+import {saveExpenditure} from './journal.js';
 // EatTrio: versioned local snapshots, all durable edits in one IndexedDB transaction.
 const VERSION=1;
 const TABLES=['meals','drafts','favorites','expenditures','days','assets','receipts'];
@@ -116,8 +118,9 @@ export function parseBackup(text){
   for(const k of TABLES)check(raw.counts[k]===data[k].length,'INVALID_BACKUP_COUNTS');
   return data;
 }
-export function exportBackupBundle(state,targets,configured){
- const settings=validateTargets(targets);
+export function exportBackupBundle(state,targets,configured,adaptiveEnergy=EMPTY_ADAPTIVE()){
+ const settings=validateTargets(targets),adaptive=validateAdaptive(adaptiveEnergy);
+ if(hasAdaptive(adaptive)){const base=JSON.parse(exportBackup(state));base.schemaVersion=3;base.targets=configured===false?null:settings;base.adaptiveEnergy=adaptive;const result=JSON.stringify(base);check(textSize(result)<=MAX_BACKUP,'BACKUP_TOO_LARGE');return result;}
  // With a known absent key, export v1 (no settings) rather than freeze examples.
  // Explicit all-null settings use existing v2 so a portable opt-out survives.
  // Two-argument callers retain legacy behavior because their setting origin is unknown.
@@ -128,6 +131,7 @@ export function exportBackupBundle(state,targets,configured){
 export function parseBackupBundle(text){
  check(typeof text==='string'&&text.length<=MAX_BACKUP&&textSize(text)<=MAX_BACKUP,'BACKUP_TOO_LARGE');
  let raw;try{raw=JSON.parse(text);}catch{fail('INVALID_BACKUP_JSON');}
+ if(raw?.schemaVersion===3){check(exact(raw,['format','schemaVersion','exportedAt','counts','data','targets','adaptiveEnergy']),'INVALID_BACKUP_ENVELOPE');const adaptiveEnergy=validateAdaptive(raw.adaptiveEnergy),targets=raw.targets===null?null:validateTargets(raw.targets);delete raw.adaptiveEnergy;delete raw.targets;raw.schemaVersion=1;return {state:parseBackup(JSON.stringify(raw)),targets,adaptiveEnergy};}
  if(raw?.schemaVersion!==2)return {state:parseBackup(text),targets:null};
  check(exact(raw,['format','schemaVersion','exportedAt','counts','data','targets']),'INVALID_BACKUP_ENVELOPE');
  const settings=validateTargets(raw.targets);delete raw.targets;raw.schemaVersion=1;
@@ -140,7 +144,10 @@ export function previewRestoreBundle(current,incoming){
  // manufacturing a conflict. Existing saved settings retain additive semantics.
  const adoptsBackupSettings=current.targetsConfigured===false&&incoming.targets!==null;
  const targetPlan=mergeTargets(adoptsBackupSettings?EMPTY_TARGETS():current.targets,incoming.targets);
- return {...plan,conflicts:plan.conflicts+targetPlan.conflicts,targets:{...targetPlan,adoptsBackupSettings}};
+ const adaptive=mergeAdaptive(current.adaptiveEnergy??EMPTY_ADAPTIVE(),incoming.adaptiveEnergy);
+ // A restored override cannot silently replace a conflicting legacy manual active record.
+ for(const [diary,own,overrides] of [[current.state,current.adaptiveEnergy?.activeOverrides??[],incoming.adaptiveEnergy?.activeOverrides??[]],[incoming.state,incoming.adaptiveEnergy?.activeOverrides??[],current.adaptiveEnergy?.activeOverrides??[]]])for(const v of overrides){const old=diary.expenditures.find(e=>e.date===v.date&&e.type==='active');if(old&&!own.some(e=>e.date===v.date)&&(old.kcal!==v.kcal||old.coverage!==v.coverage))adaptive.conflicts++;}
+ return {...plan,conflicts:plan.conflicts+targetPlan.conflicts+adaptive.conflicts,targets:{...targetPlan,adoptsBackupSettings},adaptiveEnergy:adaptive};
 }
 export function previewRestore(current,incoming){
   const merged=validated(current), source=validated(incoming);
@@ -200,15 +207,15 @@ export async function openStore(name='eattrio-v1'){
   function runBundle(mode,mutator){
     return new Promise((resolve,reject)=>{
       let tx;try{tx=db.transaction('state',mode);}catch(error){reject(error);return;}
-      const os=tx.objectStore('state'),root=os.get('root'),settings=os.get('targets');let result,error;
+      const os=tx.objectStore('state'),root=os.get('root'),settings=os.get('targets'),adaptive=os.get('adaptiveEnergy');let result,error;
       tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(error||tx.error||Error('STORE_TRANSACTION_ABORTED'));
-      settings.onsuccess=()=>{try{
-        const current={state:root.result===undefined?empty():validated(root.result),targets:settings.result===undefined?STARTER_TARGETS():validateTargets(settings.result),targetsConfigured:settings.result!==undefined};
+      adaptive.onsuccess=()=>{try{
+        const current={state:root.result===undefined?empty():validated(root.result),targets:settings.result===undefined?STARTER_TARGETS():validateTargets(settings.result),targetsConfigured:settings.result!==undefined,adaptiveEnergy:adaptive.result===undefined?EMPTY_ADAPTIVE():validateAdaptive(adaptive.result)};
         if(mode==='readonly'){result=current;return;}
-        const next=mutator(current);result={state:validated(next.state),targets:validateTargets(next.targets),targetsConfigured:next.targetsConfigured===true};
+        const next=mutator(current);result={state:validated(next.state),targets:validateTargets(next.targets),targetsConfigured:next.targetsConfigured===true,adaptiveEnergy:validateAdaptive(next.adaptiveEnergy??current.adaptiveEnergy)};
         // Separate key: old open tabs write only root and cannot erase targets.
         // Missing key remains missing on v1 restore; starter defaults are implicit.
-        os.put(result.state,'root');if(result.targetsConfigured)os.put(result.targets,'targets');
+        os.put(result.state,'root');if(result.targetsConfigured)os.put(result.targets,'targets');os.put(result.adaptiveEnergy,'adaptiveEnergy');
       }catch(e){error=e;tx.abort();}};
     });
   }
@@ -217,7 +224,29 @@ export async function openStore(name='eattrio-v1'){
     read:()=>run('readonly'), update, close:()=>db.close(),
     readBundle:()=>runBundle('readonly'),
     updateTargets:(targets,expected)=>runBundle('readwrite',current=>{check(JSON.stringify(current.targets)===JSON.stringify(validateTargets(expected)),'TARGETS_CHANGED');return {...current,targets:validateTargets(targets),targetsConfigured:true};}),
-    restoreBundle:incoming=>runBundle('readwrite',current=>{const plan=previewRestoreBundle(current,incoming);check(!plan.conflicts,'BACKUP_CONFLICT');return {state:plan.merged,targets:plan.targets.merged,targetsConfigured:current.targetsConfigured||incoming.targets!==null};}),
+    updateProfile:(profile,expected)=>runBundle('readwrite',current=>{check(JSON.stringify(current.adaptiveEnergy.profile)===JSON.stringify(validateProfile(expected)),'ADAPTIVE_CHANGED');return {...current,adaptiveEnergy:{...current.adaptiveEnergy,profile:validateProfile(profile)}};}),
+    updateManualEnergy:(params,expectedOverride)=>runBundle('readwrite',current=>{
+      const {date,kcal,type,coverage,now,expected}=params,old=current.state.expenditures.find(e=>e.date===date),a=current.adaptiveEnergy;
+      const prev=a.activeOverrides.find(e=>e.date===date)??null;
+      check(JSON.stringify(prev)===JSON.stringify(expectedOverride),'ADAPTIVE_CHANGED');
+      check((old?.id??null)===(expected?.id??null)&&(old?.revision??null)===(expected?.revision??null),'ADAPTIVE_CHANGED');
+      if(type==='active'){
+       const value=validateOverride({date,kcal,coverage,updatedAt:now,mode:'manual'});
+       a.activeOverrides=a.activeOverrides.filter(e=>e.date!==date);a.activeOverrides.push(value);
+      }else{
+       if(old?.type==='active'&&!prev)a.activeOverrides.push(validateOverride({date,kcal:old.kcal,coverage:old.coverage,updatedAt:new Date(old.updatedAt).toISOString(),mode:'manual'}));
+       saveExpenditure(current.state,params);
+      }
+      return current;
+    }),
+    setActiveMode:(date,mode,expectedOverride,expectedLegacy)=>runBundle('readwrite',current=>{
+      const a=current.adaptiveEnergy,prev=a.activeOverrides.find(e=>e.date===date)??null,legacy=current.state.expenditures.find(e=>e.date===date&&e.type==='active')??null;
+      check(JSON.stringify(prev)===JSON.stringify(expectedOverride)&&(legacy?.id??null)===(expectedLegacy?.id??null)&&(legacy?.revision??null)===(expectedLegacy?.revision??null),'ADAPTIVE_CHANGED');
+      const saved=savedManualFor(current.state,a,date);check(saved&&['manual','auto'].includes(mode),'INVALID_ADAPTIVE_ENERGY');
+      a.activeOverrides=a.activeOverrides.filter(e=>e.date!==date);a.activeOverrides.push(validateOverride({date,kcal:saved.kcal,coverage:saved.coverage,updatedAt:new Date(saved.updatedAt).toISOString(),mode}));
+      return current;
+    }),
+    restoreBundle:incoming=>runBundle('readwrite',current=>{const plan=previewRestoreBundle(current,incoming);check(!plan.conflicts,'BACKUP_CONFLICT');return {state:plan.merged,targets:plan.targets.merged,targetsConfigured:current.targetsConfigured||incoming.targets!==null,adaptiveEnergy:plan.adaptiveEnergy.merged};}),
     restore:incoming=>{const source=validated(incoming);return update(current=>{const plan=previewRestore(current,source);check(!plan.conflicts,'BACKUP_CONFLICT');for(const k of TABLES)current[k]=plan.merged[k];});}
   };
 }

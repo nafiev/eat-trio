@@ -13,7 +13,7 @@ apk, inventory_file, badging_file, permissions_file = map(Path, sys.argv[1:5])
 variant = sys.argv[5] if len(sys.argv) == 6 else 'Debug'
 assert variant in ('Debug', 'Release'), "unexpected build variant"
 badging = badging_file.read_text()
-assert re.search(r"package: name='org\.nafiev\.eattrio' versionCode='2' versionName='0\.2\.1-pilot'", badging), "unexpected APK identity"
+assert re.search(r"package: name='org\.nafiev\.eattrio' versionCode='3' versionName='0\.2\.2-pilot'", badging), "unexpected APK identity"
 assert "sdkVersion:'28'" in badging and "targetSdkVersion:'36'" in badging
 if variant == 'Release':
     assert 'application-debuggable' not in badging, 'release cannot be debuggable'

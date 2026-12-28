@@ -1,4 +1,5 @@
 import {EMPTY_TARGETS,targetProgress} from './targets.js';
+import {estimatedBudget,savedManualFor} from './adaptive.js';
 import { daySummary,rolling,fmtDate,fmtNumber,fmtSigned,todayKey,dateShift,portionTotals,recentMeals } from './domain.js';
 
 function esc(value=''){
@@ -99,7 +100,7 @@ function vesselPercentage(ratio,partial=false){
  if(ratio>1&&n===100)return '>100%';
  return fmtNumber(n)+'%';
 }
-function targetVessel(s,targets,key,label){
+function targetVessel(s,targets,key,label,budget=null){
  const p=targetProgress(s,targets,key),unit=key==='kcal'?'kcal':'g';
  const noMeals=s.count===0&&!s.complete;
  const actual=noMeals||s.count>0&&s.unknown[key]===s.count||!Number.isFinite(s.intake[key])?null:s.intake[key];
@@ -108,12 +109,13 @@ function targetVessel(s,targets,key,label){
  const progress=ratio===null?0:Math.min(1,ratio);
  const value=vesselQuantity(actual);
  const actualText=actual===null?'Intake unknown':value+' '+unit;
- const targetText=p.target===null?'':(ratio===null?'Target ':'/ ')+vesselQuantity(p.target)+' '+unit;
+ const goalLabel=key==='kcal'&&budget?.estimated?'Estimated budget':'Target';
+ const targetText=p.target===null?'':(ratio===null?goalLabel+' ':'/ ')+vesselQuantity(p.target)+' '+unit;
  const percent=ratio===null?'':(partial?'≥':'')+vesselPercentage(ratio,partial);
  const status=ratio===null?(actual===null?'Unknown':''):percent;
  const meta=partial?'Known subtotal · partial':noMeals?'No meals logged':'';
  const excess=ratio!==null&&ratio>1?(partial?'≥':'')+'+'+vesselQuantity(actual-p.target)+' '+unit+' over target':'';
- const readable=[label,actualText,p.target===null?'No target set':'Target '+vesselQuantity(p.target)+' '+unit,ratio===null?'':percent+' of target',meta,excess].filter(Boolean).join(', ');
+ const readable=[label,actualText,p.target===null?'No target set':goalLabel+' '+vesselQuantity(p.target)+' '+unit,ratio===null?'':percent+' of target',meta,excess].filter(Boolean).join(', ');
  const actionable=key==='kcal',tag=actionable?'button':'div';
  const contents=`<span class="vessel-label">${esc(label)}${actionable?`<span class="vessel-chevron" aria-hidden="true">›</span>`:''}</span><strong class="vessel-value">${esc(value)}${actual===null?'':` <small>${unit}</small>`}</strong><span class="vessel-target">${esc(targetText)}</span><span class="vessel-status">${percent?`<span class="vessel-percent">${esc(percent)}</span>`:esc(status)}${partial?`<small>${esc(meta)}</small>`:''}${excess?`<small class="vessel-excess">${esc(excess)}</small>`:''}</span>`;
  return `<${tag}${actionable?' type="button"':''} class="target-vessel target-${key}"${actionable?'':' role="img"'} aria-label="${esc(readable)}"${actionable?' aria-haspopup="dialog" data-action="energy-detail" data-detail-trigger="calories"':''} data-progress-state="${p.status}">
@@ -144,25 +146,36 @@ export function homeDateSelector(date,today=todayKey()){
   ${button('Today','today',{},'btn-soft','aria-label="Go to today" '+(date===today?'disabled':''))}
  </div>`;
 }
-function energySummary(s,date){
+function dailyBudget(ctx){return {...estimatedBudget({state:ctx.state,adaptive:ctx.adaptiveEnergy,targets:ctx.targets,date:ctx.date,nativeActive:ctx.nativeActive,today:todayKey()}),nativeCapable:ctx.nativeCapable===true};}
+function budgetInfo(b,date){
+ const amount=b.active===null?'Unknown':number(b.active)+' kcal';
+ const statusLabels={'stale':'saved reading stale','permission-denied':'permission denied','error':'read failed','unavailable':'Health Connect unavailable','no-data':'no active data','disabled':'off','not-checked':'not checked'};
+ const activeLabel=b.effective?.source==='manual'?'Manual':b.effective?.source==='health-connect'?'Health Connect':b.nativeCapable?'Auto · '+(statusLabels[b.autoStatus]??'no active data'):'Auto · no active data';
+ const label=b.estimated?(date===todayKey()?'Estimated budget · Profile BMR ':'Estimated budget · Current profile BMR ')+number(b.bmr)+' + active '+number(b.active):b.reason==='no-profile'?(b.target===null?'No calorie target · No profile':'Fixed target · No profile'):b.target===null?'Budget unavailable · Active unknown':'Fixed target · Active unknown';
+ const mode=b.savedManual?(b.manual?button(b.nativeCapable?'Use auto':'Ignore saved manual','active-auto',{date},'btn-soft'):button('Use saved manual','active-manual',{date},'btn-soft')):b.nativeCapable&&b.active===null?button('Use Health Connect active','active-auto',{date},'btn-soft'):'';
+ return `<section class="budget-info" aria-label="Daily estimated calorie budget"><div class="budget-label"><span>${esc(label)}</span> ${b.estimated?'<small>Not total expenditure</small>':b.bmr===null?button('Set profile','nav',{view:'budget-profile'},'btn-soft'):`<small>Estimated BMR: ${esc(number(b.bmr))} kcal</small>`}</div><div class="budget-active"><span>Active: <strong>${esc(amount)}</strong> · ${esc(activeLabel)}${b.effective?.coverage==='so-far'?' · So far':''}</span>${button('Edit active','nav',{view:'expenditure','energy-type':'active'},'btn-soft')}</div>${mode}</section>`;
+}
+function energySummary(s,date,budget=null){
  const ex=s.expenditure,known=s.balance!==null;
  // If comparable expenditure is present, do not misleadingly ask for it
  // again when the real problem is incomplete intake or historical coverage.
- const add=(!ex||ex.type==='active'),caption=known?fmtSigned(s.balance)+' kcal':add?(ex?'Add total expenditure':'Add expenditure'):'Balance unavailable';
- const attrs=add?'data-action="nav" data-view="expenditure"': 'data-action="energy-detail" data-detail-trigger="balance" aria-haspopup="dialog"';
+ const add=(!ex||ex.type==='active'),caption=known?fmtSigned(s.balance)+' kcal':add?(ex||budget?.active!=null?'Add total expenditure':'Add expenditure'):'Balance unavailable';
+ const attrs=add?'data-action="nav" data-view="expenditure" data-energy-type="total"': 'data-action="energy-detail" data-detail-trigger="balance" aria-haspopup="dialog"';
  const aria=known?balanceAria(s.balance)+', view details':add?caption:'Energy balance unavailable, view details';
  return `<button type="button" class="energy-summary" ${attrs} aria-label="${esc(aria)}"><span>Energy balance</span><strong>${esc(caption)}</strong>${icon('arrow')}</button>`;
 }
-function energyDetail(s,date){
+function energyDetail(s,date,budget){
  const ex=s.expenditure,src=expenditureSource(ex,date),actual=s.count===0&&!s.complete?null:knownValue(s,'kcal');
  const known=s.balance!==null,label=known?(date===todayKey()&&ex?.coverage==='so-far'?'So far':balanceLabel(s,date)):'Balance unavailable';
  const editText=ex?.type==='total'?'Edit expenditure':ex?'Add total expenditure':'Add expenditure';
  return `<dialog class="energy-dialog" aria-labelledby="energy-dialog-title"><div class="energy-sheet">
  <div class="energy-sheet-heading"><div><time datetime="${esc(date)}">${esc(fmtDate(date))}</time><h2 id="energy-dialog-title">Energy balance</h2></div><button type="button" class="btn btn-soft" data-action="close-energy-detail" aria-label="Close energy details">${icon('close')}</button></div>
  <section class="energy-sheet-total"><h3>${esc(label)}</h3><div class="energy-sheet-value"><strong>${known?esc(fmtSigned(s.balance)):'—'}</strong>${known?'<span>kcal</span>':''}</div>${known?'':`<p class="balance-reason">${esc(dailyReason(s,date))}</p>`}</section>
- <dl class="energy-sheet-rows"><div><dt>${s.unknown.kcal>0?'Known subtotal':'Intake'}</dt><dd>${actual===null?'Unknown':esc(vesselQuantity(actual))+' kcal'}</dd>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:''}</div><div><dt>Total expenditure</dt><dd>${ex?.type==='total'?esc(number(ex.kcal))+' kcal':'Unavailable'}</dd>${ex?.type==='active'?'<small>Active only · '+esc(kcal(ex.kcal))+'</small>':''}</div></dl>
- <p class="energy-sheet-source">${esc(src.detail)}</p>
- ${button(editText,'nav',{view:'expenditure'},'btn-primary','aria-label="'+esc(editText)+'"')}
+ <dl class="energy-sheet-rows"><div><dt>${s.unknown.kcal>0?'Known subtotal':'Intake'}</dt><dd>${actual===null?'Unknown':esc(vesselQuantity(actual))+' kcal'}</dd>${s.unknown.kcal>0?`<small>${esc(intakeLabel(s,'kcal'))}</small>`:''}</div><div><dt>Total expenditure</dt><dd>${ex?.type==='total'?esc(number(ex.kcal))+' kcal':'Unavailable'}</dd></div></dl>
+ <p class="energy-sheet-source">${esc(ex?.type==='active'?'Active only · Total unavailable':src.detail)}</p>
+ ${budgetInfo(budget,date)}
+ <p class="muted">Estimated calorie budget does not change recorded balance.</p>
+ ${button(editText,'nav',{view:'expenditure','energy-type':'total'},'btn-primary','aria-label="'+esc(editText)+'"')}
  </div></dialog>`;
 }
 function actionDock(){
@@ -170,16 +183,17 @@ function actionDock(){
 }
 function draftRow(d,date){return `<div class="draft-row"><div>${icon('doc')}<div><span class="eyebrow">Draft</span><strong>${esc((d.name||d.note||'Meal draft').slice(0,100))}</strong>${d.date!==date?`<small>Draft date: ${esc(fmtDate(d.date))}</small>`:''}</div></div>${button('Resume →','resume',{id:d.id},'btn-soft')}</div>`;}
 function home(ctx){
-  const {state,date,targets}=ctx;const s=daySummary(state,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
+  const {state,date,targets}=ctx;const b=dailyBudget(ctx),effectiveTargets={...targets,kcal:b.target};const s=daySummary(state,date),drafts=(state.drafts||[]).slice().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))),favorite=state.favorites?.[0],recent=recentMeals(state)?.[0];
   return wrap(ctx,`
     ${homeDateSelector(date)}
     <section class="intake-targets" aria-labelledby="intake-targets-title">
       <h1 class="sr-only" id="intake-targets-title">Intake targets</h1>
-      <div class="vessel-grid">${[['kcal','Calories'],['protein','Protein'],['fiber','Fiber']].map(([key,label])=>targetVessel(s,targets,key,label)).join('')}</div>
+      <div class="vessel-grid">${[['kcal','Calories'],['protein','Protein'],['fiber','Fiber']].map(([key,label])=>targetVessel(s,effectiveTargets,key,label,b)).join('')}</div>
       ${s.count===0&&!s.complete?'<p class="home-empty-intake">No meals logged</p>':''}
-      ${['kcal','protein','fiber'].some(key=>targets?.[key]==null)?`<button class="set-goals" type="button" ${actionAttrs('nav',{view:'target-settings'})}>Set goals</button>`:''}
+      ${['kcal','protein','fiber'].some(key=>effectiveTargets[key]==null)?`<button class="set-goals" type="button" ${actionAttrs('nav',{view:'target-settings'})}>Set goals</button>`:''}
     </section>
-    ${energySummary(s,date)}
+     ${budgetInfo(b,date)}
+    ${energySummary(s,date,b)}
     <section class="home-repeat" aria-label="Quick repeat"><div class="quick-grid">${quickTile(favorite,'favorite',true)}${quickTile(recent,'recent',true)}</div></section>
     ${(favorite||recent)?`<button type="button" class="link-button all-meals" ${actionAttrs('nav',{view:'repeat'})}>More meals ${icon('arrow')}</button>`:''}
     ${drafts.length?`<section class="saved-drafts" aria-label="Unfinished drafts">${drafts.length===1?draftRow(drafts[0],date):`<details data-disclosure="saved-drafts"><summary>${drafts.length} saved drafts</summary>${drafts.map(d=>draftRow(d,date)).join('')}</details>`}</section>`:''}
@@ -187,7 +201,7 @@ function home(ctx){
     ${rollingTiles(state,date,false,true)}
     <button type="button" class="link-button rolling-detail" ${actionAttrs('nav',{view:'rolling'})}>Daily coverage ${icon('arrow')}</button>
     ${actionDock()}
-    ${ctx.energyDetail?energyDetail(s,date):''}
+    ${ctx.energyDetail?energyDetail(s,date,b):''}
   `);
 }
 const navigatorOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false;
@@ -217,21 +231,22 @@ function history(ctx){
   <div class="stack">${meals.length?meals.map(m=>mealCard(m,state)).join(''):`<div class="card empty-state"><p>No meals logged for ${esc(fmtDate(date))}.</p>${button('Log a meal','capture',{mode:'text'},'btn-gold')}</div>`}</div>
   <section class="history-subtotal"><h2 class="eyebrow">${s.unknown.kcal>0?'Known subtotal':'Recorded subtotal'}</h2><strong>${number(knownValue(s,'kcal'))} kcal</strong><p>Protein ${number(knownValue(s,'protein'),1)} g · Fiber ${number(knownValue(s,'fiber'),1)} g</p>${['kcal','protein','fiber'].filter(k=>s.unknown[k]>0).length?`<p class="muted">Unknown values: ${['kcal','protein','fiber'].filter(k=>s.unknown[k]>0).map(k=>`${s.unknown[k]} ${k}`).join(' · ')}.</p>`:''}</section>
   <section class="card day-complete"><button type="button" class="complete-toggle" ${actionAttrs('toggle-day',{date})} role="checkbox" aria-checked="${Boolean(s.complete)}"><span class="check-square">${s.complete?icon('check'):''}</span><span><strong>${s.complete?'Day complete':'Mark day complete'}</strong><small>${s.complete?'Tap to reopen.':'Confirm intentional zero if empty.'}</small></span></button><p class="muted">Only complete days count.</p></section>
-  <section class="card history-expenditure"><h2>Total expenditure</h2><p class="muted">${esc(expenditureSource(s.expenditure,date).detail)}</p>${button('Edit expenditure','nav',{view:'expenditure'},'btn-soft')}</section>
+  <section class="card history-expenditure"><h2>Total expenditure</h2><p class="muted">${esc(s.expenditure?.type==='active'?'Total unavailable':expenditureSource(s.expenditure,date).detail)}</p>${button('Edit expenditure','nav',{view:'expenditure','energy-type':'total'},'btn-soft')}</section>${budgetInfo(dailyBudget(ctx),date)}
   ${heading('03','Rolling balance')}
   ${rollingTiles(state,date)}${button('View coverage','nav',{view:'rolling'},'btn-outline')}
  `,{secondary:false});
 }
 function expense(ctx){
- const {state,date}=ctx,e=daySummary(state,date).expenditure;
+ const {state,date}=ctx,e=daySummary(state,date).expenditure,saved=savedManualFor(state,ctx.adaptiveEnergy,date),active=ctx.expenseType==='active'||e?.type==='active'&&ctx.expenseType!=='total',total=e?.type==='total'?e:null,selected=active?saved:total;
  return wrap(ctx,`${title('Expenditure')}
- <section class="card form-card"><form id="expenditure-form" class="stack">
- <label class="field">Calories (kcal)<input name="kcal" type="number" min="0" max="100000" step="any" inputmode="decimal" required value="${e?esc(e.kcal):''}" placeholder="Enter a value"></label>
- <fieldset><legend>Type</legend><label class="choice"><input type="radio" name="type" value="total" ${!e||e.type==='total'?'checked':''}> Total (resting + active)</label><label class="choice"><input type="radio" name="type" value="active" ${e?.type==='active'?'checked':''}> Active only</label><p class="muted">Only total energy counts toward balance.</p></fieldset>
- <fieldset><legend>Coverage</legend><label class="choice"><input type="radio" name="coverage" value="so-far" ${e?e.coverage==='so-far'?'checked':'':date===todayKey()?'checked':''}> So far</label><label class="choice"><input type="radio" name="coverage" value="whole-day" ${e?e.coverage==='whole-day'?'checked':'':date!==todayKey()?'checked':''}> Whole day</label></fieldset>
+ <section class="card form-card"><form id="expenditure-form" class="stack" data-total-kcal="${esc(total?.kcal??'')}" data-active-kcal="${esc(saved?.kcal??'')}" data-total-coverage="${esc(total?.coverage??(date===todayKey()?'so-far':'whole-day'))}" data-active-coverage="${esc(saved?.coverage??(date===todayKey()?'so-far':'whole-day'))}">
+ <label class="field">Calories (kcal)<input name="kcal" type="number" min="0" max="100000" step="any" inputmode="decimal" required value="${selected?esc(selected.kcal):''}" placeholder="Enter a value"></label>
+ <fieldset><legend>Type</legend><label class="choice"><input type="radio" name="type" value="total" ${!active?'checked':''}> Total (resting + active)</label><label class="choice"><input type="radio" name="type" value="active" ${active?'checked':''}> Active only</label><p class="muted">Only total energy counts toward balance. Active energy adjusts the estimated budget and never replaces a saved total.</p></fieldset>
+ <fieldset><legend>Coverage</legend><label class="choice"><input type="radio" name="coverage" value="so-far" ${(selected?.coverage??(date===todayKey()?'so-far':'whole-day'))==='so-far'?'checked':''}> So far</label><label class="choice"><input type="radio" name="coverage" value="whole-day" ${(selected?.coverage??(date===todayKey()?'so-far':'whole-day'))==='whole-day'?'checked':''}> Whole day</label></fieldset>
  <p class="muted">Manual · Whole-day values are estimates unless measured.</p>
  <button type="submit" class="btn btn-gold">Save expenditure</button></form></section>
- ${e?`<section class="card"><p>Saved: ${esc(dayTime(e.updatedAt))}</p>${button('Clear expenditure','clear-expenditure',{date},'btn-danger')}</section>`:''}
+ ${total?`<section class="card"><p>Manual total: ${esc(kcal(total.kcal))} · ${esc(dayTime(total.updatedAt))}</p>${button('Clear total expenditure','clear-expenditure',{date},'btn-danger')}</section>`:''}
+ ${saved?`<section class="card"><p>Saved manual active: ${esc(kcal(saved.kcal))} · ${saved.mode==='manual'?'In use':'Auto selected'}</p>${button(saved.mode==='manual'?(ctx.nativeCapable?'Use auto':'Ignore saved manual'):'Use saved manual',saved.mode==='manual'?'active-auto':'active-manual',{date},'btn-outline')}</section>`:''}
  ${button('Cancel','nav',{view:'home'},'btn-outline')}
  `,{back:'home'});
 }
@@ -263,8 +278,16 @@ function targetSettings(ctx){
  <section class="card form-card compact-form"><form id="targets-form" class="stack">${[['kcal','Calorie intake (kcal)',100000],['protein','Protein (g)',10000],['fiber','Fiber (g)',10000]].map(([k,label,max])=>`<label class="field">${label}<input type="number" min="0.000001" max="${max}" step="any" inputmode="decimal" name="${k}" value="${targets[k]===null?'':esc(targets[k])}" placeholder="Not set"></label>`).join('')}<button type="submit" class="btn btn-primary">Save targets</button></form>
  ${button('Use starter targets','use-starter-targets',{},'btn-outline',targets.kcal===2000&&targets.protein===75&&targets.fiber===25?'disabled':'')}
  ${button('Clear all targets','clear-targets',{},'btn-danger',Object.values(targets).every(v=>v===null)?'disabled':'')}</section>
+ <section class="card form-card"><h2>Estimated calorie budget</h2><p>${ctx.adaptiveEnergy?.profile?'Personal profile saved.':'Set profile to calculate BMR + active kcal.'} The fixed calorie target is a fallback when the estimate is unavailable.</p>${button('Energy profile','nav',{view:'budget-profile'},'btn-outline')}</section>
  <p class="muted">Editable illustrative adult starting values, not personal advice. Intake ≠ expenditure.</p>
  <details class="card detail-card" data-disclosure="target-info"><summary>Starter values</summary><p>2,000 kcal example; 75 g protein is 15% of it; 25 g fiber. Edit or clear anytime. Current goals apply across dates. <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener noreferrer">WHO guidance</a>.</p></details>`,{back:'settings'});
+}
+function budgetProfile(ctx){
+ const p=ctx.adaptiveEnergy?.profile;
+ return wrap(ctx,`${title('Energy profile')}<section class="card form-card"><p class="muted">Mifflin–St Jeor estimates resting energy from age, sex used by the formula, weight and height. Based on the original study in adults aged 19–78 (1990, PMID 2305711). Kept on this device; included in a private backup. It is an estimate of resting energy, not a measured metabolic rate or dietary prescription.</p>
+ <form id="energy-profile-form" class="stack"><label class="field">Sex used by formula<select name="sex" required><option value="" ${p?'':'selected'}>Choose</option><option value="female" ${p?.sex==='female'?'selected':''}>Female</option><option value="male" ${p?.sex==='male'?'selected':''}>Male</option></select></label>
+ ${[['age','Age (years)',19,78,1],['weightKg','Weight (kg)',20,500,'any'],['heightCm','Height (cm)',100,250,'any']].map(([k,label,min,max,step])=>`<label class="field">${label}<input type="number" required name="${k}" min="${min}" max="${max}" step="${step}" inputmode="decimal" value="${p?esc(p[k]):''}"></label>`).join('')}
+ <button type="submit" class="btn btn-primary">Save energy profile</button></form>${p?button('Remove profile','clear-profile',{},'btn-danger'):''}</section><p class="muted">Update profile when age, weight or height changes. The current profile applies to all viewed dates; unknown activity is not zero.</p>`,{back:'target-settings'});
 }
 function aiSettings(ctx){
  return wrap(ctx,`${title('AI & privacy')}
@@ -288,9 +311,9 @@ function install(ctx){
 function backup(ctx){
  const b=ctx.backupPreview,n=b?countOf(b.added):0,dup=b?countOf(b.duplicates):0,conf=b?countOf(b.conflicts):0;
  return wrap(ctx,`${title('Backup & restore')}
-  <section class="card form-card"><h2>Export diary</h2><p>Includes diary, targets and supported draft assets. Keep it private.</p>${button('Export backup','export',{},b?'btn-outline':'btn-gold')}</section>
-  <section class="card form-card"><h2>Restore diary</h2><p>Adds records without overwriting existing ones or configured targets.</p><label class="field">Select backup file<input type="file" class="${b?'file-choice-secondary':'file-choice-primary'}" id="backup-file" accept=".json,application/json" data-action="import-file"></label></section>
-  ${b?`<section class="card restore-preview"><h2>Import preview</h2><dl><div><dt>New records</dt><dd>${n}</dd></div><div><dt>Exact duplicates</dt><dd>${dup}</dd></div><div><dt>Conflicts</dt><dd>${conf}</dd></div>${b.targets?`<div><dt>New targets</dt><dd>${b.targets.added}</dd></div><div><dt>Matching targets</dt><dd>${b.targets.duplicates}</dd></div><div><dt>Target conflicts</dt><dd>${b.targets.conflicts}</dd></div>`:''}</dl><p class="muted">${conf?'A conflict blocks the import. Export your existing diary or choose another backup.':b.targets?.adoptsBackupSettings?'New records will be added; the backup’s target settings replace only untouched illustrative starter values.':'New records will be added. Exact duplicates will be skipped.'}</p>${button('Restore shown records','restore',{},'btn-gold',conf?'disabled':'')}${button('Cancel restore','cancel-restore',{},'btn-outline')}</section>`:''}
+  <section class="card form-card"><h2>Export diary</h2><p>Includes diary, targets, local energy profile, saved manual active values and supported draft assets. Keep it private.</p>${button('Export backup','export',{},b?'btn-outline':'btn-gold')}</section>
+  <section class="card form-card"><h2>Restore diary</h2><p>Adds records without overwriting existing ones, configured targets or conflicting energy profile/active settings.</p><label class="field">Select backup file<input type="file" class="${b?'file-choice-secondary':'file-choice-primary'}" id="backup-file" accept=".json,application/json" data-action="import-file"></label></section>
+  ${b?`<section class="card restore-preview"><h2>Import preview</h2><dl><div><dt>New records</dt><dd>${n}</dd></div><div><dt>Exact duplicates</dt><dd>${dup}</dd></div><div><dt>Conflicts</dt><dd>${conf}</dd></div>${b.adaptiveEnergy?`<div><dt>New energy settings</dt><dd>${b.adaptiveEnergy.added}</dd></div><div><dt>Energy setting conflicts</dt><dd>${b.adaptiveEnergy.conflicts}</dd></div>`:''}${b.targets?`<div><dt>New targets</dt><dd>${b.targets.added}</dd></div><div><dt>Matching targets</dt><dd>${b.targets.duplicates}</dd></div><div><dt>Target conflicts</dt><dd>${b.targets.conflicts}</dd></div>`:''}</dl><p class="muted">${conf?'A conflict blocks the import. Export your existing diary or choose another backup.':b.targets?.adoptsBackupSettings?'New records will be added; the backup’s target settings replace only untouched illustrative starter values.':'New records will be added. Exact duplicates will be skipped.'}</p>${button('Restore shown records','restore',{},'btn-gold',conf?'disabled':'')}${button('Cancel restore','cancel-restore',{},'btn-outline')}</section>`:''}
  `,{back:'settings'});
 }
 export function renderScreen(ctx){
@@ -301,6 +324,7 @@ export function renderScreen(ctx){
  case 'expenditure':return expense(ctx);
  case 'settings':return settings(ctx);
  case 'target-settings':return targetSettings(ctx);
+ case 'budget-profile':return budgetProfile(ctx);
  case 'ai-settings':return aiSettings(ctx);
  case 'about':return about(ctx);
  case 'install':return install(ctx);

@@ -1,0 +1,17 @@
+# Adaptive daily energy · Android 0.2.2-pilot
+
+## Product behavior
+
+Manual active energy is visible on Home, History and calorie detail, including an actual zero. The separate, explicitly labeled estimated daily calorie budget changes the calorie progress scale to **estimated resting energy + effective active energy** when both components are known. Protein/fiber goals are unchanged. If either component is unknown, the existing fixed calorie target remains a clearly labeled fallback, not a claimed expenditure. No profile value is prefilled or transmitted. Current profile inputs apply to viewed dates and historical views are labeled as current-profile estimates rather than reconstructed measured historic values.
+
+The local editable profile uses the simplified [Mifflin–St Jeor resting-energy equation](https://pubmed.ncbi.nlm.nih.gov/2305711/), studied in healthy adults aged 19–78: 10 × weight (kg) + 6.25 × height (cm) − 5 × age (years), plus 5 for the male equation or minus 161 for the female equation. This is a resting-energy estimate, not a measured BMR or a recommended calorie prescription. Activity may be partial. Full-day resting estimate plus active energy observed so far is a running budget estimate, not physiological expenditure so far; thermic effect and other uncertainty are not measured.
+
+For the selected civil date, manually entered active energy (including zero) is the default effective source. Explicitly selecting Auto preserves the saved manual value; the user can return to it, or a new manual save reselects Manual. In native Android, the deliberate Auto action can enable Health Connect automatic active readings and request permission. The native adapter uses only [ActiveCaloriesBurnedRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ActiveCaloriesBurnedRecord) for this estimate, which excludes basal energy. It never adds active to measured total or BMR to measured total. Local permission verification, selected date/zone, bounded refresh, stale and unavailable indicators, and queue/generation guards prevent late responses from replacing the chosen day's result. Permission denial/missing data do not mean zero; explicit Auto never silently falls back to a saved manual value.
+
+The actual recorded total-expenditure balance and rolling measured summaries retain their previous coverage and intake-completeness rules. Native Health Connect comparison remains separate; raw native observations never enter the diary backup. Version 3 backup carries local profile and manual active source choices when used; v1/v2 continue to restore with additive conflict handling.
+
+## Verification boundaries
+
+- Source baseline: runtime of 0.2.1-pilot; new native versionCode 3, same applicationId and permanent signing identity.
+- Independent synthetic tests cover formula, missing/zero, source preference/date, restore/reload, native permission/staleness and queue behavior. Exact packaged browser UI can be tested using `native/android/ci/browser-adaptive-native.py` with a synthetic native bridge and no external requests. `tests/browser-adaptive-energy.py` tests real browser IndexedDB with synthetic events.
+- Signed APK compile, immutable private release and physical Android/Health Connect/SAF acceptance are distinct evidence gates. No public PWA deployment in this follow-up. This Android pilot still excludes remote AI, direct camera and microphone; Phase 1 web functionality is unaffected until separately authorized deployment.

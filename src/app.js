@@ -1,7 +1,8 @@
 import {openStore,exportBackupBundle,parseBackupBundle,previewRestoreBundle} from './store.js';
 import {EMPTY_TARGETS,STARTER_TARGETS,targetsFromForm} from './targets.js';
+import {EMPTY_ADAPTIVE,profileFromForm,normalizeNativeActive} from './adaptive.js';
 import {todayKey,timeNow,nowISO,newId,validDate,validateMeal,portionTotals,fmtNumber} from './domain.js';
-import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,saveExpenditure,clearExpenditure,toggleFavorite,pruneAssets,mealSignature} from './journal.js';
+import {makeDraft,repeatAsDraft,applyDraftPatch,commitDraft,removeMeal,markDay,clearExpenditure,toggleFavorite,pruneAssets,mealSignature} from './journal.js';
 import {renderScreen} from './screens.js';
 import {renderCapture,prepareImage,PHOTO_INPUT_TYPES,consumedInputValue} from './capture.js';
 import {createVoiceController} from './voice.js';
@@ -13,8 +14,10 @@ import {registerPWA,installStatus,requestInstall,syncUpdateUi} from './pwa.js';
 
 const app=document.getElementById('app');
 const captureViews=new Set(['photo-source','capture','review','draft-restore']);
-const regularViews=new Set(['home','history','rolling','repeat','expenditure','settings','target-settings','ai-settings','about','install','backup']);
-let targets=EMPTY_TARGETS(),targetsConfigured=false;
+const regularViews=new Set(['home','history','rolling','repeat','expenditure','settings','target-settings','budget-profile','ai-settings','about','install','backup']);
+let targets=EMPTY_TARGETS(),targetsConfigured=false,adaptiveEnergy=EMPTY_ADAPTIVE(),nativeActive=null,expenseType=null;
+const nativeOrigin=()=>window.location.origin==='https://appassets.androidplatform.net'&&typeof window.EatTrioNative?.postMessage==='function';
+function applyBundle(bundle){state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;adaptiveEnergy=bundle.adaptiveEnergy??EMPTY_ADAPTIVE();}
 let energyDetail=false,energyOrigin=null,directPickerContext=null,keyboardBaseline=null;
 let store,state,date=todayKey(),view='home',activeDraftId=null,notice='',backupIncoming=null,backupPreview=null;
 let pending={},pendingFor=null,pendingRevision=null,inFlightPatch=null,invalidFields=new Set(),timer=null;
@@ -102,6 +105,8 @@ const confirmAction=askConfirmation;
 const errorMessage=e=>{
  const text=String(e?.message||'');
  if(text==='INVALID_TARGETS')return 'Enter positive numeric targets or leave a field blank.';
+ if(text==='INVALID_ADAPTIVE_ENERGY')return 'Enter a valid adult profile (age 19–78, weight kg, height cm), or a nonnegative active calorie value.';
+ if(text==='ADAPTIVE_CHANGED')return 'Energy settings changed elsewhere. Reopen the day before saving.';
  if(text==='TARGETS_CHANGED')return 'Targets changed in another tab. Reopen Settings before saving.';
  if(text==='QuotaExceededError'||e?.name==='QuotaExceededError'||/ASSET_TOTAL_TOO_LARGE|BACKUP_TOO_LARGE/.test(text))return 'Storage is full or the backup is too large. Existing saved records remain. Export first or free space; retry.';
  if(text==='BACKUP_CONFLICT')return 'Backup conflicts with existing records. Nothing was imported.';
@@ -163,12 +168,13 @@ function closeEnergyDetail(){
 }
 function render({preserve=false}={}){
  if(!state)return;
+ if(nativeActive?.date!==date)nativeActive=null;
  const previous=document.activeElement, field=preserve?previous?.dataset?.draftField:null;
  let selection=null;try{if(field&&typeof previous.selectionStart==='number')selection=[previous.selectionStart,previous.selectionEnd];}catch{}
  const y=window.scrollY;
  const disclosures=preserve?[...app.querySelectorAll('details[data-disclosure][open]')].map(x=>x.dataset.disclosure):[];
  const invalidInputs=preserve?new Map([...app.querySelectorAll('[data-draft-field][aria-invalid=true]')].map(x=>[x.dataset.draftField,x.value])):new Map();
- const ctx={state:shadow(),targets,targetsConfigured,date,view,energyDetail,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),consents:aiConsents.snapshot(),aiAvailability,photoState:{busy:!!photoRequest,message:photoMessage,groqAvailable:navigator.onLine!==false&&photoGroqOffer?.id===activeDraftId&&photoGroqOffer?.kind===(currentDraft()?.mode==='photo'?'photo':'text')}};
+ const ctx={state:shadow(),targets,targetsConfigured,adaptiveEnergy,nativeActive,nativeCapable:nativeOrigin(),expenseType,date,view,energyDetail,activeDraftId,notice,installStatus:install,backupPreview,selectedMealId:null,repeatTab:null,voiceState:voice.state(),consents:aiConsents.snapshot(),aiAvailability,photoState:{busy:!!photoRequest,message:photoMessage,groqAvailable:navigator.onLine!==false&&photoGroqOffer?.id===activeDraftId&&photoGroqOffer?.kind===(currentDraft()?.mode==='photo'?'photo':'text')}};
  try{app.innerHTML=captureViews.has(view)?renderCapture(ctx):renderScreen(ctx);}
  catch(e){app.replaceChildren();const section=document.createElement('main');section.className='page';const h=document.createElement('h1');h.textContent='Review your local diary';const p=document.createElement('p');p.textContent='A display issue occurred. Saved records remain. Reopen EatTrio or export from a supported browser.';section.append(h,p);app.append(section);console.error('EatTrio render failed.');}
  if(disclosures.length)for(const el of app.querySelectorAll('details[data-disclosure]'))if(disclosures.includes(el.dataset.disclosure))el.open=true;
@@ -201,7 +207,7 @@ function updateSaveStatus(failure=false){
  out.textContent=failure?'Draft changes not saved. Retry before leaving.':invalidFields.size?'Correct invalid fields.':pendingFor||inFlightPatch?'Saving draft…':'Draft saved';
 }
 function updateBusy(){
- for(const el of app.querySelectorAll('[data-action="save-meal"],[data-draft-field],#expenditure-form input,#expenditure-form button[type="submit"],.action-dock button'))el.disabled=busy;
+ for(const el of app.querySelectorAll('[data-action="save-meal"],[data-draft-field],#expenditure-form input,#expenditure-form button[type="submit"],#energy-profile-form input,#energy-profile-form select,#energy-profile-form button[type="submit"],.action-dock button'))el.disabled=busy;
  app.setAttribute('aria-busy',busy?'true':'false');
 }
 function setNotice(text){notice=text;render({preserve:captureViews.has(view)});}
@@ -228,7 +234,7 @@ function navigate(next,{push=true,keepNotice=false}={}){
  if(next!=='capture'||photoRequest&&photoRequest.id!==activeDraftId)cancelPhotoAnalysis();
  if(!keepNotice)notice='';
  if(view!==next&&push)history.pushState({view:next},'');
- view=next;render();
+ view=next;if(next!=='expenditure')expenseType=null;render();
 }
 function run(task){
  const result=serial.then(task);
@@ -408,7 +414,7 @@ function openDirectPicker(source){
 }
 async function perform(action,el){
  switch(action){
- case 'nav': await flushPending();if(el.dataset.view==='home'&&!captureViews.has(view)&&view!=='expenditure')date=todayKey();navigate(el.dataset.view);break;
+ case 'nav': await flushPending();if(el.dataset.view==='expenditure')expenseType=['active','total'].includes(el.dataset.energyType)?el.dataset.energyType:null;if(el.dataset.view==='home'&&!captureViews.has(view)&&view!=='expenditure')date=todayKey();navigate(el.dataset.view);break;
  case 'today': await flushPending();activeDraftId=null;invalidFields.clear();date=todayKey();navigate('home');break;
  case 'home-date': await flushPending();if(view==='home'&&validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;render();}break;
  case 'date': await flushPending();if(validDate(el.dataset.date)&&el.dataset.date<=todayKey()){date=el.dataset.date;navigate('history');}break;
@@ -450,17 +456,20 @@ async function perform(action,el){
   if(complete){const meals=state.meals.filter(m=>m.date===key);if(!await confirmAction(meals.length?'Mark this date as completely logged? Only a whole-day total can cover it in rolling balance.':'Confirm intentionally zero food intake for this date? A missing log is not zero.','Mark complete'))break;}
   await mutate(s=>markDay(s,key,complete,nowISO(),newId(),expected));render({preserve:true});break;
  }
- case 'use-starter-targets': {const bundle=await store.updateTargets(STARTER_TARGETS(),targets);state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;notice='Starter targets saved. Edit or clear anytime.';render({preserve:true});break;}
- case 'clear-targets': {if(!await confirmAction('Clear all personal nutrition targets? Logged food and expenditure remain unchanged.','Clear targets'))break;const bundle=await store.updateTargets(EMPTY_TARGETS(),targets);state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;notice='Targets cleared.';render({preserve:true});break;}
- case 'clear-expenditure': {const expected=state.expenditures.find(e=>e.date===date)??null;if(!await confirmAction('Clear the manually recorded expenditure for this date? Balance will become unavailable.','Clear expenditure'))break;await mutate(s=>clearExpenditure(s,date,expected));notice='Expenditure cleared.';navigate('home',{keepNotice:true});break;}
+ case 'use-starter-targets': {const bundle=await store.updateTargets(STARTER_TARGETS(),targets);applyBundle(bundle);notice='Starter targets saved. Edit or clear anytime.';render({preserve:true});break;}
+ case 'clear-targets': {if(!await confirmAction('Clear all personal nutrition targets? Logged food and expenditure remain unchanged.','Clear targets'))break;const bundle=await store.updateTargets(EMPTY_TARGETS(),targets);applyBundle(bundle);notice='Targets cleared.';render({preserve:true});break;}
+ case 'clear-profile': {if(!await confirmAction('Remove the local energy profile? Fixed intake targets and manual records remain.','Remove profile'))break;applyBundle(await store.updateProfile(null,adaptiveEnergy.profile));notice='Energy profile removed.';render({preserve:true});break;}
+ case 'active-auto':
+ case 'active-manual': {const key=date;if(el.dataset.date!==key)break;const mode=action==='active-auto'?'auto':'manual';await flushPending();const expected=adaptiveEnergy.activeOverrides.find(e=>e.date===key)??null,legacy=state.expenditures.find(e=>e.date===key&&e.type==='active')??null;if(expected||legacy)applyBundle(await store.setActiveMode(key,mode,expected,legacy));else if(mode!=='auto'||!nativeOrigin())break;nativeActive=null;notice=mode==='auto'?(nativeOrigin()?'Automatic active energy selected. Any manual value is retained.':'Saved manual active value excluded from the estimate; it is retained.'):'Saved manual active energy selected.';if(view==='expenditure')navigate('home',{keepNotice:true});else render({preserve:true});if(mode==='auto'&&nativeOrigin())window.dispatchEvent(new CustomEvent('eattrio:active-auto-request',{detail:{date:key}}));break;}
+ case 'clear-expenditure': {const expected=state.expenditures.find(e=>e.date===date&&e.type==='total')??null;if(!expected)break;if(!await confirmAction('Clear the manually recorded expenditure for this date? Balance will become unavailable.','Clear expenditure'))break;await mutate(s=>clearExpenditure(s,date,expected));notice='Expenditure cleared.';navigate('home',{keepNotice:true});break;}
  case 'export': {
-  await flushPending();const bundle=await store.readBundle();const bytes=exportBackupBundle(bundle.state,bundle.targets,bundle.targetsConfigured),url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='eattrio-backup-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  await flushPending();const bundle=await store.readBundle();const bytes=exportBackupBundle(bundle.state,bundle.targets,bundle.targetsConfigured,bundle.adaptiveEnergy),url=URL.createObjectURL(new Blob([bytes],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='eattrio-backup-'+todayKey()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   notice='Backup download requested. Check your browser’s Downloads and keep the file private.';render({preserve:true});break;
  }
  case 'restore': {
   if(!backupIncoming||!backupPreview||backupPreview.conflicts)break;
-  if(!await confirmAction('Add '+backupPreview.added+' new records. '+(backupPreview.targets.adoptsBackupSettings?'Use the backup target settings in place of the illustrative starter values.':backupPreview.targets.added+' target values will be added.')+' Exact duplicates are skipped. Existing records will not be overwritten.','Restore backup'))break;
-  await flushPending();const bundle=await store.restoreBundle(backupIncoming);state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;backupIncoming=null;backupPreview=null;notice='Backup imported without replacing existing records.';render({preserve:true});break;
+  if(!await confirmAction('Add '+backupPreview.added+' new records. '+(backupPreview.targets.adoptsBackupSettings?'Use the backup target settings in place of the illustrative starter values.':backupPreview.targets.added+' target values will be added.')+' '+(backupPreview.adaptiveEnergy?.added??0)+' energy settings will be added. Exact duplicates are skipped. Existing records will not be overwritten.','Restore backup'))break;
+  await flushPending();const bundle=await store.restoreBundle(backupIncoming);applyBundle(bundle);backupIncoming=null;backupPreview=null;notice='Backup imported without replacing existing records.';render({preserve:true});break;
  }
  case 'cancel-restore': backupIncoming=null;backupPreview=null;notice='Restore cancelled. No records changed.';render({preserve:true});break;
  case 'check-ai-availability': {const abort=new AbortController(),timer=setTimeout(()=>abort.abort('timeout'),8000);try{aiAvailability=await readAiAvailability(globalThis.fetch,abort.signal);}finally{clearTimeout(timer);}render({preserve:true});break;}
@@ -475,8 +484,8 @@ async function submitExpense(f){
  if(!raw)throw new Error('Enter a total or active energy value, or use Clear.');
  const kcal=Number(raw),type=String(f.get('type')),coverage=String(f.get('coverage'));
  if(!validDate(key)||key>todayKey())throw new Error('Choose a valid diary date.');
- await flushPending();await mutate(s=>saveExpenditure(s,{id:newId(),date:key,kcal,type,coverage,now:nowISO(),expected}));
- notice='Expenditure saved for the selected date.';navigate('home',{keepNotice:true});
+ await flushPending();const expectedOverride=adaptiveEnergy.activeOverrides.find(e=>e.date===key)??null;applyBundle(await store.updateManualEnergy({id:newId(),date:key,kcal,type,coverage,now:nowISO(),expected},expectedOverride));
+ notice=type==='active'?'Manual active energy saved for the selected date.':'Total expenditure saved for the selected date.';navigate('home',{keepNotice:true});
 }
 async function importFile(file){
  if(!file)return;
@@ -520,16 +529,18 @@ app.addEventListener('change',e=>{
  if(el.dataset?.draftField&&el.tagName==='SELECT')draftInput(el);
  if(el.id==='photo-file'||el.id==='camera-file'){onPhoto(el.files?.[0]);return;}
  if(el.id==='backup-file'){importFile(el.files?.[0]);return;}
+ if(el.name==='type'&&el.form?.id==='expenditure-form'){const form=el.form,active=el.value==='active';expenseType=active?'active':'total';form.elements.kcal.value=active?form.dataset.activeKcal:form.dataset.totalKcal;form.elements.coverage.value=active?form.dataset.activeCoverage:form.dataset.totalCoverage;}
  if(el.id==='selected-date'){const val=el.value;if(validDate(val)&&val<=todayKey()){run(async()=>{await flushPending();date=val;render();}).catch(e=>setNotice(errorMessage(e)));}}
 });
-app.addEventListener('submit',e=>{if(e.target.id==='targets-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target),expected={...targets};busy=true;updateBusy();run(async()=>{const bundle=await store.updateTargets(targetsFromForm(values),expected);state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;notice='Personal targets saved.';render({preserve:true});}).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});return;}if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
+app.addEventListener('submit',e=>{if(e.target.id==='energy-profile-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target),expected=adaptiveEnergy.profile;busy=true;updateBusy();run(async()=>{applyBundle(await store.updateProfile(profileFromForm(values),expected));notice='Energy profile saved.';render({preserve:true});}).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});return;}if(e.target.id==='targets-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target),expected={...targets};busy=true;updateBusy();run(async()=>{const bundle=await store.updateTargets(targetsFromForm(values),expected);applyBundle(bundle);notice='Personal targets saved.';render({preserve:true});}).catch(e=>setNotice(errorMessage(e))).finally(()=>{busy=false;updateBusy();});return;}if(e.target.id==='expenditure-form'){e.preventDefault();if(busy)return;const values=new FormData(e.target);busy=true;updateBusy();run(()=>submitExpense(values)).catch(err=>setNotice(errorMessage(err))).finally(()=>{busy=false;updateBusy();});}});
 window.addEventListener('popstate',e=>{cancelConfirmation();if(energyDetail){energyDetail=false;energyOrigin=null;}run(async()=>{await flushPending();const next=e.state?.view;if(captureViews.has(next)&&currentDraft())navigate(next,{push:false});else navigate(regularViews.has(next)?next:'home',{push:false});}).catch(e=>setNotice(errorMessage(e)));});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false)).catch(()=>{});}else{
+document.addEventListener('visibilitychange',()=>{if(document.hidden)nativeActive=null;if(document.visibilityState==='hidden'){if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false)).catch(()=>{});}else{
  if(view==='capture'&&['voice','photo','text'].includes(currentDraft()?.mode))render({preserve:true});
  const newToday=todayKey();if(date===latestToday&&view==='home'&&!activeDraftId&&!directPickerContext&&!energyDetail)date=newToday;latestToday=newToday;
- run(async()=>{if(!pendingFor&&store){const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
+ run(async()=>{if(!pendingFor&&store){const bundle=await store.readBundle();applyBundle(bundle);if(!captureViews.has(view))render({preserve:true});}}).catch(()=>{});
 }});
-window.addEventListener('pagehide',()=>{cancelConfirmation();cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
+window.addEventListener('eattrio:native-active',e=>{if(!nativeOrigin()||!state)return;const v=normalizeNativeActive(e.detail,date);if(!v)return;if(JSON.stringify(v)===JSON.stringify(nativeActive))return;nativeActive=v;if((view==='home'||view==='history')&&!confirmationOpen())render({preserve:true});});
+window.addEventListener('pagehide',()=>{nativeActive=null;cancelConfirmation();cancelVoice();cancelPhotoAnalysis();run(()=>flushPending(false)).catch(()=>{});});
 window.addEventListener('storage',e=>{
  if(e.key!==null&&!e.key?.startsWith(AI_CONSENT_PREFIX))return;
  if(photoRequest&&(e.key===null||e.key===AI_CONSENT_PREFIX+photoRequest.consentKind)&&!aiConsents.has(photoRequest.consentKind))photoRequest.abort.abort('consent-revoked');
@@ -548,6 +559,6 @@ window.visualViewport?.addEventListener('scroll',syncKeyboardDock);
 window.addEventListener('resize',syncKeyboardDock);
 window.addEventListener('eattrio:pwa-status',e=>{install=e.detail||installStatus();if(view==='install')render({preserve:true});else syncUpdateUi(app,install,prepareAppUpdate);});
 try{
- store=await openStore();const bundle=await store.readBundle();state=bundle.state;targets=bundle.targets;targetsConfigured=bundle.targetsConfigured===true;history.replaceState({view:'home'},'');render();
+ store=await openStore();const bundle=await store.readBundle();applyBundle(bundle);history.replaceState({view:'home'},'');render();
  registerPWA().then(s=>{install=s||installStatus();if(view==='install')render({preserve:true});else syncUpdateUi(app,install,prepareAppUpdate);}).catch(()=>{});
 }catch(e){app.innerHTML='<main class="page"><h1>EatTrio</h1><p>Local diary storage is unavailable in this browser. No record has been written. Open in a supported browser with site storage enabled.</p></main>';console.error('EatTrio storage initialization failed.');}

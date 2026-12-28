@@ -1,5 +1,7 @@
 # EatTrio Android Health Connect candidate — 28 December 2026
 
+> Historical baseline (0.2.1-pilot). See [adaptive-energy follow-up](ADAPTIVE-ENERGY.md) for the separately versioned 0.2.2-pilot requirements; evidence below does not qualify that later release.
+
 **Current status: native source and exact current main web bundle prepared, headless unit and packaging checks passed; updated native APK NOT BUILT, NOT RELEASED, NO PHYSICAL DATA READ.** Phase 1 PWA remains a separately published product. This is not a new production deployment, signed installable, or hackathon submission. No provider inference, no payment, no public source or release write. Issue #1 records the Phase 2 implementation status.
 
 The separate prior native candidate commit was `f16b9fda3ef3d5242c366645f64fa5331bcc40dd`, with previously verified public-standard-runner Android compilation and tests. Its actual 31 native source files were compared to the local starting directory: Kotlin/Java bridge/reader/policy files unchanged from that commit; old local README and duplicated Gradle glob had minor non-runtime differences, now normalized. **Prior compile is not proof of current build.** Current candidate is intended only for an isolated branch named `candidate/android-health-connect-integration-20261227` after authorization.

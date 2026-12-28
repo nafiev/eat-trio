@@ -196,3 +196,9 @@ synthetic production request each and remain bounded; photo preview is disabled.
 Operator attestations and live results are separate from billing or physical
 recognition evidence. Model/plan/permission evidence and secure operator steps are in
 [api/GROQ-FALLBACK.md](../api/GROQ-FALLBACK.md).
+
+## Optional adaptive calorie budget (candidate)
+
+Mifflin–St Jeor ([1990 primary study](https://pubmed.ncbi.nlm.nih.gov/2305711/), adults aged 19–78) estimates resting energy as `10 × weightKg + 6.25 × heightCm − 5 × age + S`, where S is +5 or −161 for the male/female formula respectively. The current locally saved profile is used for selected dates; historical estimates are expressly labeled as using the current profile, not a measured historical result. The scale uses the estimate plus effective active kcal only when both are known. Unknown activity leaves the fixed target as an explicit fallback. The estimate is not measured total expenditure or a nutritional prescription.
+
+Health Connect active energy excludes basal energy ([Android reference](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ActiveCaloriesBurnedRecord)). The native adapter sends only validated current selected-date active data via an in-memory event. A manual date-specific override (including zero) takes priority over Auto; switching to Auto preserves manual value and lets the user select it again. Local settings and manual overrides use a separate IndexedDB key and additive version-3 backup; native readings and permission state are never exported or sent. Neither the estimated budget nor active-only energy changes recorded total expenditure or rolling balance.

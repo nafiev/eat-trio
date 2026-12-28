@@ -29,8 +29,8 @@ android {
         applicationId = "org.nafiev.eattrio"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.1-pilot"
+        versionCode = 3
+        versionName = "0.2.2-pilot"
     }
     sourceSets.getByName("main").assets.srcDir(stagedAssets)
     compileOptions {

@@ -48,7 +48,7 @@ for(const [a,b] of [
  ["settingRow('AI & privacy',count?count+' permissions enabled':'Optional AI'","settingRow('AI & privacy','Offline pilot'"],
  ['Stored on this device. Export before clearing browser data or switching devices.','Stored on this device. Export before clearing app data or switching devices.'],
  ['Browser storage is not guaranteed permanent. Keep a private backup.','Android app storage is not guaranteed permanent. Keep a private backup.'],
- ['Includes diary, targets and supported draft assets. Keep it private.','Includes diary, targets and supported draft assets; excludes Health Connect readings and source choices. Keep it private.'],
+ ['Includes diary, targets, local energy profile, saved manual active values and supported draft assets. Keep it private.','Includes diary, targets, local energy profile, saved manual active values and supported draft assets; excludes Health Connect readings. Keep it private.'],
 ])screens=once(screens,a,b);
 const aiStart=screens.indexOf('function aiSettings(ctx){'),aiEnd=screens.indexOf('function about(ctx){',aiStart);
 if(aiStart<0||aiEnd<=aiStart)throw Error('Unexpected approved AI settings');
@@ -69,7 +69,7 @@ screens=once(screens,'return `Energy balance,','return `Manual balance,');
 const start=screens.indexOf('function install(ctx){'),end=screens.indexOf('function backup(ctx){',start);
 if(start<0||end<=start)throw Error('Unexpected approved install screen');
 screens=screens.slice(0,start)+`function install(ctx){
- return wrap(ctx,\`\${title('Android candidate','Native packaging preflight; physical device verification is still required.')}<section class="card install-card"><div class="app-icon" aria-hidden="true">E<span>3</span></div><h2>EatTrio</h2><p>3 key nutrition metrics for longevity</p><p class="pill">Bundled offline app shell</p><p class="muted">This Android version has its own private local storage. Keep an export before clearing app data or changing devices. Health Connect readings are separate previews, not part of the manual diary or rolling balance.</p></section>\`,{back:'settings'});
+ return wrap(ctx,\`\${title('Android candidate','Native packaging preflight; physical device verification is still required.')}<section class="card install-card"><div class="app-icon" aria-hidden="true">E<span>3</span></div><h2>EatTrio</h2><p>3 key nutrition metrics for longevity</p><p class="pill">Bundled offline app shell</p><p class="muted">This Android version has its own private local storage. Keep an export before clearing app data or changing devices. After opt-in, current Health Connect active energy can adjust the estimated budget. Health Connect readings remain separate from the manual diary and recorded rolling balance.</p></section>\`,{back:'settings'});
 }
 `+screens.slice(end);
 await fs.writeFile(screensFile,screens);
@@ -103,7 +103,7 @@ const from=app.indexOf(" case 'export': {"),to=app.indexOf(" case 'restore': {",
 if(from<0||to<=from)throw Error('Unexpected approved export handler');
 app=app.slice(0,from)+`
  case 'export': {
-  await flushPending();const bundle=await store.readBundle(),result=await saveNativeBackup(exportBackupBundle(bundle.state,bundle.targets,bundle.targetsConfigured));
+  await flushPending();const bundle=await store.readBundle(),result=await saveNativeBackup(exportBackupBundle(bundle.state,bundle.targets,bundle.targetsConfigured,bundle.adaptiveEnergy));
   notice=({'saved':'Backup saved using Android file picker.','cancelled':'Backup cancelled. No records changed.','too-large':'This backup exceeds the Android save limit (10 MiB). Existing records remain.','timeout':'No save confirmation received. Check the selected file before trying again.'})[result.status]||'Backup not confirmed. Existing records remain.';
   render({preserve:true});break;
  }

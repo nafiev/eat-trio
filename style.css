@@ -648,3 +648,11 @@ button:is(.btn-primary,.btn-gold,.primary,.btn-danger,.danger):disabled,
  button:is(.btn-primary,.btn-gold,.primary,.btn-danger,.danger),.capture-primary>button{border-color:ButtonText}
  button:is(.btn-primary,.btn-gold,.primary,.btn-danger,.danger):disabled,.capture-primary>button:disabled{color:GrayText;border-color:GrayText}
 }
+
+/* Adaptive budget context: compact selected-day estimate separate from balance. */
+.budget-info{display:flex;flex-direction:column;gap:3px;padding:8px 10px;margin:4px 0;color:var(--ink,#28213b);font-size:.8rem;line-height:1.25}
+.budget-label,.budget-active{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.budget-label>span{font-weight:650}.budget-label>small{color:var(--muted,#645e70)}
+.budget-info .btn{min-height:44px;min-width:44px;font-size:.83rem;padding:6px 10px}
+.budget-info>.btn{align-self:flex-start}
+.budget-info strong{white-space:nowrap}

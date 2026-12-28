@@ -79,21 +79,68 @@ export function selectedNativeDay(app){
  }
  return null;
 }
+// Native-only active feed; cached numbers never become effective without a fresh permission/read proof.
+export function activeFeed({date,zoneId,status,record,validated,enabled,now=Date.now(),failure='unavailable'}){
+ const snap=record?.snapshot;
+ const result=(state,kcal=null,readAt=null)=>({date,zoneId:zoneId??null,status:state,kcal,readAt,source:'health-connect'});
+ if(!enabled)return result('disabled');
+ if(status?.status==='available'&&!status.grantedActive)return result('permission-denied');
+ if(failure==='permission-denied'||failure==='error'||failure==='unavailable'||failure==='no-data')return result(failure);
+ if(status?.status!=='available')return result(status?.status==='error'?'error':'unavailable');
+ if(failure==='stale')return result('stale');
+ if(!validated||record?.stale||snap?.date!==date||snap?.zoneId!==zoneId)return result(failure==='no-data'?'no-data':'stale');
+ if(snap?.activeKcal==null)return result('no-data');
+ if(typeof snap.activeKcal!=='number'||!Number.isFinite(snap.activeKcal)||snap.activeKcal<0||snap.activeKcal>100000)return result('error');
+ const age=now-Date.parse(snap.readAt);
+ if(!Number.isFinite(age)||age<0||age>15*60000)return result('stale');
+ return result('ready',snap.activeKcal,snap.readAt);
+}
+// Drain an existing native operation before dispatching the latest queued one.
+// Cancellation invalidates its generation; it does not start a parallel native call.
+export function latestNativeTask(run,isCurrent){
+ let running=false,pending=null;
+ async function pump(){
+  if(running)return;running=true;
+  try{while(pending){const job=pending;pending=null;if(isCurrent(job))await run(job);}}
+  finally{running=false;if(pending)void pump();}
+ }
+ return {schedule(job){pending=job;return pump();},clear(){pending=null;}};
+}
+// This route is called only by the shared user's explicit Auto control.
+export function explicitAutoMethod({requestedDate,selectedDate,hidden,enabled,permissionActive}){
+ if(hidden||!validDate(selectedDate)||requestedDate!==selectedDate)return null;
+ return enabled&&permissionActive?'autoRead':'requestConsent';
+}
 export async function mountNativePanel(win=window,doc=document){
  const bridge=connectBridge(win.location.origin,win.EatTrioNative);
  if(!bridge)return false;
  const [{parseEnergyResult,applyReadResult,chooseEffective},{daySummary,todayKey,fmtSigned},{openStore}]=await Promise.all([import('./energy-policy.mjs'),import('./src/domain.js'),import('./src/store.js')]);
  let db,diary;try{db=await snapshotDb();diary=await openStore();}catch{}
  let selected=null, generation=0, status=null, saved=null, summary=null, busy=false,note='',currentPermission=false,readValidated=false;
+ const optKey='eattrio.native.active.optin.v1';
+ let auto=false;try{auto=win.localStorage.getItem(optKey)==='yes';}catch{}
+ let activeFailure='unavailable', lastEvent='';
+ function publish(){
+  if(!selected)return;
+  const detail=activeFeed({date:selected,zoneId:status?.zoneId,status,record:saved?.record,validated:readValidated&&currentPermission,enabled:auto, failure:activeFailure});
+  const canonical=JSON.stringify(detail);if(canonical===lastEvent)return;lastEvent=canonical;
+  win.dispatchEvent(new win.CustomEvent('eattrio:native-active',{detail}));
+ }
+ function invalidate(reason='stale'){currentPermission=false;readValidated=false;activeFailure=reason;publish();}
+ function persistOpt(value){try{win.localStorage.setItem(optKey,value?'yes':'no');auto=value;return true;}catch{note='Cannot save Health Connect preference.';return false;}}
+ function toggleAuto(){
+  if(auto){if(persistOpt(false)){tasks.clear();generation++;busy=false;invalidate('unavailable');note='Automatic active import disabled.';paint();}return;}
+  if(persistOpt(true)) {note='Checking permissions for automatic active energy…';schedule('requestConsent');} else paint();
+ }
  // A previous successful read in this foreground session may be re-displayed
  // after navigating to a meal and back, but only after a fresh permission check.
  // This in-memory proof is not persisted, is cleared on background/revocation,
- // and never triggers an automatic Health Connect query.
+ // and automatic refresh is available only after explicit opt-in.
  const observedReads=new Map();
  const app=doc.getElementById('app');if(!app){bridge.dispose();return false;}
  const selectedScreen=()=>selectedNativeDay(app);
  const dateOnHome=()=>selectedScreen()?.date??null;
- const current=(gen,date)=>gen===generation&&date===dateOnHome();
+ const current=(gen,date)=>gen===generation&&date===dateOnHome()&&!doc.hidden;
  const el=(tag,txt,cls)=>{const node=doc.createElement(tag);if(txt!=null)node.textContent=txt;if(cls)node.className=cls;return node;};
  function action(label,fn,disabled=false,primary=false){const b=el('button',label,primary?'btn btn-primary':'btn btn-outline');b.type='button';b.disabled=disabled;b.dataset.nativeAction=label;b.addEventListener('click',fn);return b;}
  function key(){return selected+'|'+status?.zoneId;}
@@ -126,11 +173,13 @@ export async function mountNativePanel(win=window,doc=document){
     if(record.latestStatus!=='ready')p.append(el('p',statuses[record.latestStatus]||'Latest refresh failed.','native-muted'));
   }
   const msg=el('p',note||(status?.status==='update-required'?'Update Health Connect to continue.':status?.status==='unavailable'?'Health Connect is unavailable on this device.':status?.status==='error'?'Health Connect status unavailable.':status&&!status.grantedTotal&&!status.grantedActive?'No energy access granted.':snap?'':'Read the selected day to see available energy.'),'native-muted');msg.setAttribute('role','status');p.append(msg);
-  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>operate('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>operate('readSelectedDay'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));p.append(controls);
+  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>schedule('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>schedule('readSelectedDay'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));p.append(controls);
   if(saved&&db){
    const selector=el('div',null,'native-actions');const a=action('Use manual',()=>setChoice(false),busy||!choice);a.setAttribute('aria-pressed',String(!choice));const b=action('Compare with Health Connect total',()=>setChoice(true),busy||choice||!available);b.setAttribute('aria-pressed',String(choice));selector.append(a,b);p.append(selector);
   }
-  p.append(el('p','Imported readings stay local and separate. Manual journal and rolling balance are unchanged.','native-muted'));
+  const autoControls=el('div',null,'native-actions');
+  autoControls.append(action(auto?'Disable automatic active energy':'Enable automatic active energy',toggleAuto,false,!auto));p.append(autoControls);
+  p.append(el('p',auto?'Observed active energy (as of last read; may be partial) can feed the estimated budget after a fresh check. Manual active overrides take precedence. Measured total and rolling measured balance remain separate.':'Automatic active import is off. Enable only if you want selected-date Health Connect readings on foreground and date changes.', 'native-muted'));
   if(focused){[...p.querySelectorAll('button[data-native-action]')].find(b=>b.dataset.nativeAction===focused&&!b.disabled)?.focus({preventScroll:true});}
  }
  async function loadSaved(gen,date){
@@ -140,40 +189,60 @@ export async function mountNativePanel(win=window,doc=document){
  async function loadDiary(gen,date){
   if(!diary)return;try{const state=await diary.read();if(current(gen,date))summary=daySummary(state,date);}catch{if(current(gen,date))summary=null;}
  }
+ const tasks=latestNativeTask(job=>operate(job.method),job=>current(job.gen,job.date));
+ function schedule(method){
+  if(!selected||doc.hidden)return;
+  void tasks.schedule({method,gen:generation,date:selected});
+ }
  async function operate(method){
-  const gen=generation,date=selected;if(!date||busy)return;
+  const gen=generation,date=selected;if(!date||doc.hidden)return;
   if(method!=='status'&&status?.zoneId)observedReads.delete(key());
-  busy=true;note='Checking Health Connect…';currentPermission=false;readValidated=false;paint();
+  busy=true;note='Checking Health Connect…';invalidate('stale');paint();
   try{
    const next=await bridge.request(method==='requestConsent'?'requestConsent':'status',null,parseStatus);
    if(!current(gen,date))return;
    const oldZone=status?.zoneId;status=next;currentPermission=next.status==='available';if(oldZone!==next.zoneId){saved=null;await loadSaved(gen,date);}
    if(!current(gen,date))return;
-   if(next.status!=='available'||!next.grantedTotal)observedReads.clear();
-   if(method==='readSelectedDay'&&next.status==='available'&&(next.grantedTotal||next.grantedActive)){
+   if(next.status!=='available'||!next.grantedTotal||!next.grantedActive)observedReads.clear();
+   activeFailure=next.status==='available'?(next.grantedActive?'stale':'permission-denied'):(next.status==='error'?'error':'unavailable');
+   const explicitRead=method==='readSelectedDay';
+   const automatic=auto&&(method==='status'||method==='requestConsent'||method==='autoRead');
+   if((explicitRead||automatic)&&next.status==='available'&&(explicitRead?(next.grantedTotal||next.grantedActive):next.grantedActive)){
     note='Reading selected date…';paint();
-    const r=await bridge.request(method,date,parseEnergyResult);
+    const r=await bridge.request('readSelectedDay',date,parseEnergyResult);
     if(!current(gen,date))return;
     if(r.zoneId!==next.zoneId)throw Error('Zone changed');
     if((r.totalKcal!==null&&!next.grantedTotal)||(r.activeKcal!==null&&!next.grantedActive))throw Error('Permission changed');
+    // Native already checks after read; confirm current permission again before publishing.
+    const verifiedStatus=await bridge.request('status',null,parseStatus);
+    if(!current(gen,date))return;
+    status=verifiedStatus;
+    currentPermission=verifiedStatus.status==='available';
+    if(verifiedStatus.status!=='available'||verifiedStatus.zoneId!==r.zoneId||
+      (r.totalKcal!==null&&!verifiedStatus.grantedTotal)||(r.activeKcal!==null&&!verifiedStatus.grantedActive)){
+      currentPermission=false;
+      activeFailure=verifiedStatus.status==='available'&&!verifiedStatus.grantedActive?'permission-denied':'stale';
+      note='Permission or time zone changed. Refresh to verify current access.';return;
+    }
     if(!db)throw Error('Storage unavailable');
     const k=key(), result=await db.update(k,prior=>({...prior,record:applyReadResult(prior.record,r)}));
     if(!current(gen,date)||k!==key())return;saved=result;
     readValidated=r.status==='ready'&&!result.record.stale&&result.record.snapshot?.readAt===r.readAt;
     if(readValidated){observedReads.delete(k);observedReads.set(k,r.readAt);while(observedReads.size>32)observedReads.delete(observedReads.keys().next().value);}else observedReads.delete(k);
     if(r.status==='permission-denied')currentPermission=false;
+    activeFailure=r.status==='ready'?(r.activeKcal===null?'no-data':'ready'):r.status==='permission-denied'?'permission-denied':r.status==='error'?'error':r.status==='unavailable'?'unavailable':'no-data';
     note=r.status==='ready'?'Health Connect read complete.':statuses[r.status]||'Health Connect data unavailable.';
    }else if(method==='status'){
     const cached=saved?.record?.snapshot;
     readValidated=next.status==='available'&&next.grantedTotal&&!!cached&&observedReads.get(key())===cached.readAt&&!saved.record.stale&&(cached.wholeDay||Date.now()-Date.parse(cached.readAt)<=15*60000&&date===todayKey());
     note='';
    }
-   else if(method==='requestConsent')note='Permissions checked. Refresh to read this day.';
+   else if(method==='requestConsent')note=auto?'Active energy permission not granted. You can retry.':'Permissions checked. Refresh to read this day.';
    else note='Energy access unavailable. Check permissions.';
    await loadDiary(gen,date);
   }catch{
-   if(current(gen,date)){currentPermission=false;observedReads.clear();note='Health Connect could not be read. Saved data is unchanged.';}
-  }finally{if(current(gen,date)){busy=false;paint();}}
+   if(current(gen,date)){currentPermission=false;readValidated=false;activeFailure='error';observedReads.clear();note='Health Connect could not be read. Saved data is unchanged.';}
+  }finally{if(current(gen,date)){busy=false;publish();paint();}}
  }
  async function setChoice(useNative){
   const gen=generation,date=selected,k=key();if(!db||busy||!current(gen,date))return;
@@ -181,13 +250,20 @@ export async function mountNativePanel(win=window,doc=document){
  }
  function reconcile(){
   const d=dateOnHome();
-  if(d!==selected){bridge.cancel();generation++;selected=d;status=null;saved=null;summary=null;busy=false;note='';currentPermission=false;readValidated=false;if(!d)return;paint();void operate('status');}
+  if(d!==selected){generation++;tasks.clear();selected=d;status=null;saved=null;summary=null;busy=false;note='';currentPermission=false;readValidated=false;activeFailure='unavailable';lastEvent='';if(!d)return;publish();paint();schedule('status');}
   else if(d){paint();void loadDiary(generation,d).then(paint);}
  }
  new MutationObserver(reconcile).observe(app,{childList:true});reconcile();
- win.setInterval(()=>{const snap=saved?.record?.snapshot;if(selected&&!doc.hidden&&!busy&&readValidated&&snap&&!snap.wholeDay&&Date.now()-Date.parse(snap.readAt)>15*60000){readValidated=false;observedReads.delete(key());note='Reading expired. Refresh for a current balance comparison.';paint();}},60000);
- // Saved data is not current after returning from background; recheck permission on explicit action.
- doc.addEventListener('visibilitychange',()=>{if(doc.hidden){bridge.cancel();observedReads.clear();generation++;busy=false;currentPermission=false;readValidated=false;note='Refresh to verify current access.';paint();}else if(selected){void operate('status');}});
+ win.setInterval(()=>{const snap=saved?.record?.snapshot;if(selected&&!doc.hidden&&!busy&&readValidated&&snap&&Date.now()-Date.parse(snap.readAt)>15*60000&&activeFailure==='ready'){activeFailure='stale';publish();if(!snap.wholeDay){readValidated=false;observedReads.delete(key());}note='Active reading expired. Refresh for a current estimate.';paint();}},60000);
+ win.addEventListener('eattrio:active-auto-request',event=>{
+  const method=explicitAutoMethod({requestedDate:event.detail?.date,selectedDate:selected,hidden:doc.hidden,enabled:auto,permissionActive:status?.status==='available'&&status.grantedActive===true});
+  if(!method)return;
+  // Never enable on startup or render; only a deliberate shared control or the native enable button.
+  if(!auto&&!persistOpt(true)){publish();paint();return;}
+  generation++;tasks.clear();busy=false;invalidate('stale');schedule(method);
+ });
+ // Saved data is not current after returning from background; recheck permission and optionally refresh on foreground.
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden){observedReads.clear();generation++;tasks.clear();busy=false;invalidate('stale');note='Refresh to verify current access.';paint();}else if(selected){schedule('status');}});
  return true;
 }
 if(typeof window!=='undefined'&&window.location.origin===NATIVE_ORIGIN&&window.EatTrioNative)void mountNativePanel().catch(()=>{});
