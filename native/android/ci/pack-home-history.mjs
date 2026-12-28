@@ -20,6 +20,9 @@ function home(ctx){`;
  screens=once(screens,'    ${actionDock()}',''+drafts+'\n    ${actionDock()}');
  // Both compact carousel cards and full category cards retain the same safe review action.
  screens=once(screens,'<span class="eyebrow">${cap}</span><strong class="quick-name">','${compact?\'\':`<span class="eyebrow">${cap}</span>`}<strong class="quick-name">');
+ // Meal card: secondary read-only fats/carbs, never on Home hero or repeat lane.
+ screens=once(screens,"import {mealWeightLabel,renderDailySecondary} from './nutrition-ui.mjs';","import {mealWeightLabel,renderDailySecondary,formatMealMetric} from './nutrition-ui.mjs';");
+ screens=once(screens,'</p></div><strong class="meal-kcal">',"</p><p class=\"muted native-card-nutrients\"><span data-native-card-fat>Fat ${esc(formatMealMetric(t.fat,'fat',model.partial.fat))}</span> · <span data-native-card-carbs>Carbs ${esc(formatMealMetric(t.carbs,'carbs',model.partial.carbs))}</span></p></div><strong class=\"meal-kcal\">");
  screens=once(screens,'  ${calendar(state,date)}','  <div class="native-history-date">${dateJump(date)}</div>');
  screens=once(screens,'type="date" value="${esc(date)}" max="${todayKey()}"','type="date" value="${esc(date)}" min="1900-01-01" max="${todayKey()}"');
  screens=once(screens,'function repeatScreen(ctx){',`function categoryScreen(ctx,kind){
@@ -44,6 +47,7 @@ function repeatScreen(ctx){`);
 .native-lane-track .quick-kcal,.native-lane-track .native-meal-weight{padding-right:45px}
 .native-lane-track .quick-plus{bottom:5px;right:5px;width:44px;height:44px}
 .native-lane-empty{margin:0;padding:2px 4px 5px;font-size:.85rem}
+.native-card-nutrients{margin:3px 0 0;font-size:.82rem;line-height:1.2}
 .native-history-date .date-jump{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;font-weight:700}
 .native-history-date .date-input-shell{flex:0 1 66%;min-width:0;font-weight:400}
 .native-category-list .library-item{min-width:0;display:grid;gap:5px}

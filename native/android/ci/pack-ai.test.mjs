@@ -42,6 +42,7 @@ test('actual packed V2 estimator, persisted local weight edits and secondary nut
  assert.deepEqual(draft.nutrition.ingredients.map(x=>x.per100g),verified.ingredients.map(x=>x.per100g));
  const meal=commitDraft(state,draft.id,now,draft.revision);assert.equal(nutritionView(meal).totals.kcal,540);assert.equal(dayNutrition(state,date).totals.fat,2);
  const ctx={view:'home',date,state,targets:{kcal:2000,protein:75,fiber:25}};assert.doesNotMatch(renderScreen(ctx),/native-secondary-intake/);
+ const history=renderScreen({...ctx,view:'history'});assert.match(history,/data-native-card-fat>Fat 2 g/);assert.match(history,/data-native-card-carbs>Carbs 110 g/);
  const details=renderScreen({...ctx,energyDetail:true});assert.match(details,/data-native-daily-nutrient="fat"/);assert.match(details,/data-native-daily-nutrient="carbs"/);
  assert.deepEqual(calls.map(x=>x.path),['/api/v2/capabilities','/api/v2/analyze-text']);
 });

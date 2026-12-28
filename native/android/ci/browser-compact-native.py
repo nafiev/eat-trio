@@ -108,9 +108,9 @@ with sync_playwright() as pw:
    expect(detail.locator(':scope > summary')).to_be_visible()
   assert not hc.evaluate('d=>d.open')
   # Default one-screen calorie workflow at both 320x700 and 390x844.
-  size=sheet.evaluate("""d=>{const r=d.getBoundingClientRect(),control=[...d.querySelectorAll('button,summary')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&e.getClientRects().length}).map(e=>{const b=e.getBoundingClientRect();return {height:b.height,width:b.width,top:b.top,bottom:b.bottom,left:b.left,right:b.right}});return {height:r.height,client:d.clientHeight,scroll:d.scrollHeight,top:r.top,bottom:r.bottom,overflow:d.scrollWidth>d.clientWidth,controls:control}}""")
+  size=sheet.evaluate("""d=>{const r=d.getBoundingClientRect(),inClosedContent=e=>{for(let node=e;node&&node!==d;node=node.parentElement){const parent=node.parentElement;if(parent?.matches('details:not([open])')&&node!==[...parent.children].find(child=>child.tagName==='SUMMARY'))return true;}return false;},control=[...d.querySelectorAll('button,summary')].filter(e=>{if(inClosedContent(e))return false;const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&e.getClientRects().length}).map(e=>{const b=e.getBoundingClientRect();return {height:b.height,width:b.width,top:b.top,bottom:b.bottom,left:b.left,right:b.right}});return {height:r.height,client:d.clientHeight,scroll:d.scrollHeight,top:r.top,bottom:r.bottom,left:r.left,right:r.right,overflow:d.scrollWidth>d.clientWidth,controls:control}}""")
   assert not size['overflow'] and size['scroll']<=size['client']+4 and size['bottom']<=height+1,size
-  assert all(b['height']>=43 and b['width']>=44 and b['top']>=size['top']-1 and b['bottom']<=size['bottom']+1 for b in size['controls']),size
+  assert len(size['controls'])>=7 and all(b['height']>=43 and b['width']>=44 and b['top']>=size['top']-1 and b['bottom']<=size['bottom']+1 and b['left']>=size['left']-1 and b['right']<=size['right']+1 for b in size['controls']),size
   page.screenshot(path=str(out/f'calorie-sheet-default-{width}.png'))
   page.screenshot(path=str(out/f'expanded-health-{width}.png'))
   home.get_by_role('button',name='Close energy details').click()
@@ -149,9 +149,9 @@ with sync_playwright() as pw:
   expect(page.locator('[data-native-meal-total="fat"]')).to_have_text('2 g')
   expect(page.locator('[data-native-meal-total="carbs"]')).to_have_text('110 g')
   whole.fill('300');whole.press('Tab')
-  expect(page.locator('[data-native-meal-total="kcal"]')).to_have_text('270 kcal')
+  expect(page.locator('[data-native-meal-total="kcal"]')).to_have_text('270 kcal');expect(rice).to_have_value('200')
   rice.fill('100');rice.press('Tab')
-  expect(page.locator('[data-native-meal-total="kcal"]')).to_have_text('150 kcal')
+  expect(page.locator('[data-native-meal-total="kcal"]')).to_have_text('150 kcal');expect(whole).to_have_value('200')
   assert post_paths()==['/api/v2/analyze-text'];save_estimate()
   # Native voice denial preserves typed note; explicit retry obtains synthetic AAC.
   home.locator('[data-dock-action=voice]').click();expect(page.locator('.voice-panel')).to_be_visible()
@@ -235,10 +235,10 @@ with sync_playwright() as pw:
   page.get_by_role('button',name='Android package · app details').click()
   package=page.locator('.page-install')
   expect(package.locator('.native-updates-card')).to_contain_text('0.2.6-pilot')
-  expect(package.locator('[data-disclosure="native-app-storage"]')).not_to_have_attribute('open','')
-  expect(package.locator('[data-disclosure="native-app-verification"]')).not_to_have_attribute('open','')
+  assert package.locator('[data-disclosure="native-app-storage"]').evaluate('d=>!d.open')
+  assert package.locator('[data-disclosure="native-app-verification"]').evaluate('d=>!d.open')
   page.screenshot(path=str(out/f'android-package-{width}.png'))
-  package.locator('.native-update-details summary').click();expect(package.locator('.native-update-details')).to_contain_text('Last successful check')
+  package.locator('.native-update-details summary').click();expect(package.locator('.native-update-details[open]').get_by_text('Last successful check',exact=True)).to_be_visible()
   package.locator('[data-disclosure="native-app-storage"] summary').click();expect(package.get_by_role('button',name='About',exact=True)).to_be_visible()
   expect(package.get_by_role('button',name='Backup',exact=True)).to_be_visible()
   system_back();expect(page.locator('.page-settings')).to_be_visible();system_back();expect(home).to_be_visible()

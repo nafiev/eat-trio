@@ -29,6 +29,7 @@ test('Android Home category lanes, complete lists and compact native History pic
   const empty=render('home',{...state,meals:[],favorites:[]});assert.match(empty,/No recent meals yet/);assert.match(empty,/Save a favorite from History/);assert.doesNotMatch(empty,/data-action="repeat"/);
   const history=render('history');assert.doesNotMatch(history,/calendar-grid|calendar-day/);
   assert.match(history,/Diary date/);assert.match(history,/id="selected-date" type="date" value="2026-12-27"/);
+  assert.match(history,/data-native-card-fat>Fat Unknown/);assert.match(history,/data-native-card-carbs>Carbs Unknown/);assert.doesNotMatch(home,/data-native-card-fat/);
   assert.match(history,/data-action="toggle-day"/);assert.match(history,/data-action="edit-meal"/);
   const app=await readFile(path.join(out,'src/app.js'),'utf8');assert.match(app,/'favorites','recent'/);assert.match(app,/await newDraft\('repeat',source\)/);
   const css=await readFile(path.join(out,'native-panel.css'),'utf8');assert.match(css,/\.native-lane-track\{[^}]*overflow-x:auto/);assert.match(css,/\.native-lane-track \.quick-plus\{[^}]*width:44px;height:44px/);

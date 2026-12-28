@@ -39,7 +39,7 @@ with sync_playwright() as pw:
   page.locator('[data-action="save-meal"]').tap();expect(home).to_be_visible();assert stored()=={'meals':16,'drafts':1}
   page.locator('.bottom-nav [data-view="history"]').tap();history=page.locator('.page-history');expect(history).to_be_visible()
   expect(history.locator('.calendar-grid')).to_have_count(0);history.locator('#selected-date').fill(prev)
-  expect(history.locator('.meal-card')).to_have_count(16);expect(history.locator('[data-action="toggle-day"]')).to_be_visible()
+  expect(history.locator('.meal-card')).to_have_count(16);expect(history.locator('[data-native-card-fat]')).to_have_count(16);expect(history.locator('[data-native-card-carbs]')).to_have_count(16);expect(history.locator('[data-action="toggle-day"]')).to_be_visible()
   page.screenshot(path=str(args.out/f'history-{width}.png'))
   assert not errors,errors
   reports.append({'width':width,'horizontal_lanes':2,'favorite_cards':15,'recent_cards':15,'repeat_review_and_save':'PASS','date_picker_and_history':'PASS','errors':errors})
