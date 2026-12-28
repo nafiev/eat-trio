@@ -7,14 +7,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.MediaRecorder
+import android.util.Base64
+import android.os.Build
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
-import android.os.SystemClock
 import android.widget.FrameLayout
 import android.view.WindowManager
 import android.webkit.*
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -40,6 +44,7 @@ import java.time.ZoneId
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var updater: PrivateAndroidUpdater
+    private lateinit var nativeAi: NativeAiBridge
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var healthBusy = false
     private var consent: Pair<BridgeRequest.Request, JavaScriptReplyProxy>? = null
@@ -47,17 +52,61 @@ class MainActivity : ComponentActivity() {
     private var cameraFile: File? = null
     private var cameraUri: Uri? = null
     private val deliveredCameraFiles = mutableSetOf<File>()
-    private var voiceArmUntil = 0L
-    private var audioRequest: PermissionRequest? = null
+    private data class AudioPending(val id:String, val reply:JavaScriptReplyProxy)
+    private var audioPending:AudioPending?=null
+    private var recorder:MediaRecorder?=null
+    private var recordingFile:File?=null
+    private val audioRequest get()=audioPending
     private val audioRequester = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val pending = audioRequest
-        audioRequest = null
+        val pending = audioPending
+        audioPending = null
         if (pending != null) {
-            if (granted && trustedIndex() && !isFinishing && !isDestroyed &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                pending.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-            } else pending.deny()
+            if (granted && trustedIndex() && !isFinishing && !isDestroyed) startAudio(pending.id,pending.reply)
+            else audioReply(pending.id,"start","denied",pending.reply)
         }
+    }
+    private fun audioReply(id:String,method:String,status:String,reply:JavaScriptReplyProxy,bytes:ByteArray?=null){
+        val result=JSONObject().put("version",1).put("id",id).put("method",method).put("status",status)
+        if(bytes!=null) result.put("mime","audio/mp4").put("base64",Base64.encodeToString(bytes,Base64.NO_WRAP))
+        safeReply(reply,result)
+    }
+    private fun discardAudio(){
+        audioPending=null
+        recorder?.let { runCatching { it.stop() }; runCatching { it.release() } }
+        recorder=null
+        recordingFile?.delete(); recordingFile=null
+    }
+    @Suppress("DEPRECATION")
+    private fun startAudio(id:String,reply:JavaScriptReplyProxy){
+        if(recorder!=null||!trustedIndex()||isFinishing||isDestroyed){audioReply(id,"start","error",reply);return}
+        try{
+            val file=File.createTempFile("eattrio-voice-",".m4a",cacheDir)
+            recordingFile=file
+            val r=if(Build.VERSION.SDK_INT>=31) MediaRecorder(this) else MediaRecorder()
+            recorder=r
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioChannels(1);r.setAudioSamplingRate(16000);r.setAudioEncodingBitRate(64000)
+            // JS stops at 45 seconds; native safety cap handles an abandoned bridge.
+            r.setMaxDuration(46000);r.setMaxFileSize(2L*1024*1024)
+            r.setOnErrorListener { _,_,_->discardAudio() }
+            r.setOnInfoListener { _,what,_->if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) discardAudio() }
+            r.setOutputFile(file.absolutePath);r.prepare();r.start()
+            audioReply(id,"start","ready",reply)
+        }catch(_:Exception){discardAudio();audioReply(id,"start","error",reply)}
+    }
+    private fun finishAudio(id:String,reply:JavaScriptReplyProxy){
+        val r=recorder;val f=recordingFile
+        recorder=null;recordingFile=null
+        try{
+            require(r!=null&&f!=null)
+            r.stop();r.release()
+            require(f.length() in 1L..2097152L)
+            val bytes=f.readBytes()
+            try{audioReply(id,"stop","ready",reply,bytes)}finally{bytes.fill(0)}
+        }catch(_:Exception){runCatching{r?.release()};audioReply(id,"stop","error",reply)}
+        finally{f?.delete()}
     }
     private val cameraChooser = registerForActivityResult(object : ActivityResultContracts.TakePicture() {
         override fun createIntent(context: Context, input: Uri): Intent =
@@ -91,6 +140,11 @@ class MainActivity : ComponentActivity() {
             finally { healthBusy = false }
         } else healthBusy = false
     }
+    private val galleryChooser = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val cb = files
+        files = null
+        cb?.onReceiveValue(if (uri?.scheme == "content" && trustedIndex()) arrayOf(uri) else null)
+    }
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val cb = files
         files = null
@@ -117,15 +171,18 @@ class MainActivity : ComponentActivity() {
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        nativeAi = NativeAiBridge(this)
         updater = PrivateAndroidUpdater(this, BuildConfig.UPDATE_CLIENT_ID, BuildConfig.UPDATE_REPO, BuildConfig.UPDATE_OWNER_ID)
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         // Remove only stale, prior-process camera outputs from the private cache subdirectory.
         File(cacheDir, "eattrio-camera").listFiles()?.filter { it.isFile && it.name.startsWith("capture-") && it.name.endsWith(".jpg") && System.currentTimeMillis()-it.lastModified()>CAMERA_CACHE_AGE }?.forEach { it.delete() }
+        // A process can be killed mid-recording; remove only our own transient audio files on next launch.
+        cacheDir.listFiles()?.filter { it.isFile && it.name.startsWith("eattrio-voice-") && it.name.endsWith(".m4a") }?.forEach { it.delete() }
         web = WebView(this)
         WebView.setWebContentsDebuggingEnabled(false)
         web.settings.apply {
             javaScriptEnabled = true
-            // INTERNET for the isolated native updater must never enable WebView network loads.
+            // INTERNET for native updater/approved AI transport must never enable WebView network loads.
             blockNetworkLoads = true
             domStorageEnabled = true
             allowFileAccess = false
@@ -173,7 +230,7 @@ class MainActivity : ComponentActivity() {
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                if(files != null || backup != null || audioRequest != null || !trustedIndex() ||
+                if(files != null || backup != null || (audioRequest != null || recorder != null) || !trustedIndex() ||
                     params.mode != FileChooserParams.MODE_OPEN) {callback.onReceiveValue(null);return true}
                 val accept = params.acceptTypes.flatMap { it.split(',') }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
                 val mime = when {
@@ -202,6 +259,12 @@ class MainActivity : ComponentActivity() {
                     }
                     return true
                 }
+                if (mime == "image/*") {
+                    files = callback
+                    try { galleryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    catch (_: Exception) { files = null; callback.onReceiveValue(null) }
+                    return true
+                }
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = mime
@@ -212,26 +275,8 @@ class MainActivity : ComponentActivity() {
                 try {fileChooser.launch(intent)} catch (_:Exception) {files=null;callback.onReceiveValue(null)}
                 return true
             }
-            override fun onPermissionRequest(request: PermissionRequest) {
-                val armed = voiceArmUntil
-                voiceArmUntil = 0L
-                if (audioRequest != null || files != null || backup != null || healthBusy ||
-                    !VoicePermissionPolicy.allowed(request.origin.toString(), trustedIndex(), request.resources, armed, SystemClock.elapsedRealtime())) {
-                    request.deny()
-                    return
-                }
-                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                } else {
-                    audioRequest = request
-                    try { audioRequester.launch(Manifest.permission.RECORD_AUDIO) }
-                    catch (_: Exception) { audioRequest = null; request.deny() }
-                }
-            }
-            override fun onPermissionRequestCanceled(request: PermissionRequest) {
-                if (audioRequest === request) audioRequest = null
-                voiceArmUntil = 0L
-            }
+            // Local recording uses Android MediaRecorder, not WebRTC.
+            override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "EatTrioNative", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
@@ -246,13 +291,22 @@ class MainActivity : ComponentActivity() {
                 val obj = try { JSONObject(raw) } catch (_: Exception) { return@addWebMessageListener }
                 val id = obj.opt("id") as? String ?: return@addWebMessageListener
                 if (!Regex("[A-Za-z0-9_-]{1,80}").matches(id) || (obj.opt("version") as? Number)?.toDouble() != 1.0 ||
-                    obj.opt("method") != "arm" || obj.keys().asSequence().toSet() != setOf("version","id","method")) return@addWebMessageListener
-                val available = audioRequest == null && files == null && backup == null && !healthBusy && !isFinishing && !isDestroyed
-                voiceArmUntil = if (available) SystemClock.elapsedRealtime() + 10000L else 0L
-                safeReply(reply, JSONObject().put("version",1).put("id",id).put("method","arm").put("status",if(available) "ready" else "error"))
+                    obj.keys().asSequence().toSet() != setOf("version","id","method")) return@addWebMessageListener
+                when(obj.optString("method")){
+                    "start" -> {
+                        if(audioPending!=null||recorder!=null||files!=null||backup!=null||healthBusy||isFinishing||isDestroyed){audioReply(id,"start","error",reply);return@addWebMessageListener}
+                        if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) startAudio(id,reply)
+                        else{audioPending=AudioPending(id,reply);try{audioRequester.launch(Manifest.permission.RECORD_AUDIO)}catch(_:Exception){audioPending=null;audioReply(id,"start","error",reply)}}
+                    }
+                    "stop" -> finishAudio(id,reply)
+                    "cancel" -> {discardAudio();audioReply(id,"cancel","ready",reply)}
+                }
+            }
+            WebViewCompat.addWebMessageListener(web, "EatTrioAi", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
+                if (mainFrame && origin.toString()==BridgeRequest.LOCAL_ORIGIN && trustedIndex()) nativeAi.handle(message.data ?: return@addWebMessageListener,reply)
             }
             WebViewCompat.addWebMessageListener(web, "EatTrioUpdater", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, _ ->
-                if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && message.data == "open" && files == null && backup == null && audioRequest == null && !healthBusy) updater.menu()
+                if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && message.data == "open" && files == null && backup == null && audioRequest == null && recorder == null && !healthBusy) updater.menu()
             }
             WebViewCompat.addWebMessageListener(web, "EatTrioBackup", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
                 if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN) {
@@ -279,6 +333,14 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
         WindowCompat.getInsetsController(window, root).isAppearanceLightNavigationBars = true
         ViewCompat.requestApplyInsets(root)
+        // Route system/edge back to the same in-app controls as visible Back.
+        // At Home it is intentionally a no-op; Android task switching is explicit.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!trustedIndex()) return
+                web.evaluateJavascript("window.dispatchEvent(new Event('eattrio:native-back'))", null)
+            }
+        })
         web.loadUrl(LOCAL_INDEX)
     }
     private fun isLocal(uri: Uri): Boolean =
@@ -368,7 +430,7 @@ class MainActivity : ComponentActivity() {
         val id=obj.opt("id") as? String ?: return
         if(!Regex("[A-Za-z0-9_-]{1,80}").matches(id) || obj.opt("method")!="saveBackup" ||
             (obj.opt("version") as? Number)?.toDouble()!=1.0 || obj.keys().asSequence().toSet()!=setOf("version","id","method","text")) return
-        if(backup!=null || files!=null || audioRequest!=null) {safeReply(reply,backupResponse(id,"error"));return}
+        if(backup!=null || files!=null || audioRequest!=null || recorder!=null) {safeReply(reply,backupResponse(id,"error"));return}
         val text=obj.opt("text") as? String ?: return
         val bytes=text.toByteArray(Charsets.UTF_8)
         if(bytes.size !in 2..MAX_BACKUP) {safeReply(reply,backupResponse(id,"error"));return}
@@ -386,14 +448,14 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
     override fun onStop() {
-        voiceArmUntil = 0L
-        audioRequest?.deny(); audioRequest = null
+        // A system permission prompt can pause the activity; only an actual recording is discarded on stop.
+        if (recorder != null) discardAudio()
         super.onStop()
     }
     override fun onDestroy() {
         if (::updater.isInitialized) updater.destroy()
-        voiceArmUntil = 0L
-        audioRequest?.deny(); audioRequest = null
+        if (::nativeAi.isInitialized) nativeAi.close()
+        discardAudio()
         files?.onReceiveValue(null);files=null
         cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         cameraFile?.delete(); cameraFile = null; cameraUri = null

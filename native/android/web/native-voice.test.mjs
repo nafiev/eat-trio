@@ -1,28 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {armNativeVoice,canArmNativeVoice} from './native-voice.mjs';
-function fixture(origin='https://appassets.androidplatform.net'){
- const listeners=new Set(),posts=[];
- const env={location:{origin},crypto:{randomUUID:()=> 'test-id'},EatTrioVoice:{addEventListener(_,f){listeners.add(f);},removeEventListener(_,f){listeners.delete(f);},postMessage(x){posts.push(JSON.parse(x));}}};
- const respond=reply=>{for(const fn of [...listeners])fn({data:JSON.stringify(reply)})};
- return {env,posts,respond,listeners};
+import {nativeVoice,canArmNativeVoice} from './native-voice.mjs';
+function envFactory(fn){
+ const listeners=new Set(),requests=[];let last=0;
+ const env={location:{origin:'https://appassets.androidplatform.net'},crypto:{randomUUID:()=>String(++last)},EatTrioVoice:{addEventListener(_,h){listeners.add(h)},removeEventListener(_,h){listeners.delete(h)},postMessage(raw){const q=JSON.parse(raw);requests.push(q);const response=fn(q);if(response)queueMicrotask(()=>{for(const h of listeners)h({data:JSON.stringify({...q,...response})})});}}};
+ return {env,requests,listeners};
 }
-test('native microphone arm rejects wrong origin and missing bridge before sending',async()=>{
- const f=fixture('https://example.invalid');assert.equal(canArmNativeVoice(f.env),false);
- await assert.rejects(armNativeVoice(f.env));assert.equal(f.posts.length,0);
- await assert.rejects(armNativeVoice({location:{origin:'https://appassets.androidplatform.net'}}));
+test('native recording start, bounded AAC stop, no automatic send',async()=>{
+ const {env,requests,listeners}=envFactory(q=>q.method==='stop'?{status:'ready',mime:'audio/mp4',base64:'AQIDBA=='}:{status:'ready'});
+ assert.equal(canArmNativeVoice(env),true);
+ assert.equal(await nativeVoice('start',env),true);
+ const b=await nativeVoice('stop',env);
+ assert.equal(b.type,'audio/mp4');assert.deepEqual([...new Uint8Array(await b.arrayBuffer())],[1,2,3,4]);
+ assert.deepEqual(requests.map(r=>r.method),['start','stop']);assert.equal(listeners.size,0);
 });
-test('only matching exact ready reply permits local microphone; foreign reply ignored',async()=>{
- const f=fixture(),p=armNativeVoice(f.env,{timeoutMs:100});
- const req=f.posts[0];assert.deepEqual(req,{version:1,id:'test-id',method:'arm'});
- f.respond({...req,id:'stale-id',status:'ready'});assert.equal(f.listeners.size,1);
- f.respond({...req,status:'ready'});assert.equal(await p,true);assert.equal(f.listeners.size,0);
- const blocked=armNativeVoice(f.env,{timeoutMs:100});
- f.respond({...req,status:'denied'});await assert.rejects(blocked);assert.equal(f.listeners.size,0);
+test('permission denial is surfaced; wrong-origin cannot start',async()=>{
+ const {env,requests,listeners}=envFactory(()=>({status:'denied'}));
+ await assert.rejects(nativeVoice('start',env),/permission denied/);
+ assert.equal(listeners.size,0);env.location.origin='https://example.test';
+ await assert.rejects(nativeVoice('start',env),/unavailable/);assert.equal(requests.length,1);
 });
-test('cancel and timeout revoke listeners and reject late/native malformed replies',async()=>{
- const f=fixture(),ac=new AbortController(),p=armNativeVoice(f.env,{signal:ac.signal});ac.abort();await assert.rejects(p);assert.equal(f.listeners.size,0);
- f.respond({version:1,id:'test-id',method:'arm',status:'ready'});
- const timeout=armNativeVoice(f.env,{timeoutMs:10});await assert.rejects(timeout);assert.equal(f.listeners.size,0);
- const invalid=armNativeVoice(f.env,{timeoutMs:100});f.respond({version:2,id:'test-id',method:'arm',status:'ready'});await assert.rejects(invalid);
+test('abort cancels local listener and timeout fails closed',async()=>{
+ const {env,listeners}=envFactory(()=>null),ac=new AbortController(),p=nativeVoice('start',env,{signal:ac.signal});
+ ac.abort();await assert.rejects(p,/cancelled/);assert.equal(listeners.size,0);
+ await assert.rejects(nativeVoice('stop',env,{timeoutMs:2}),/timed out/);assert.equal(listeners.size,0);
+});
+test('wrong MIME and empty recording rejected',async()=>{
+ const a=envFactory(()=>({status:'ready',mime:'audio/webm',base64:'AQ=='}));
+ await assert.rejects(nativeVoice('stop',a.env),/Invalid audio/);
+ const b=envFactory(()=>({status:'ready',mime:'audio/mp4',base64:''}));
+ await assert.rejects(nativeVoice('stop',b.env),/Audio too large/);
 });

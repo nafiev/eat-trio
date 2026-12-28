@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - candidate/android-health-connect-integration-20261227
+      - candidate/android-inputs-hold-20261228
     paths:
       - 'native/android/**'
       - 'native/contract/**'
@@ -58,8 +59,22 @@ jobs:
           mkdir "$RUNNER_TEMP/energy-policy"
           javac -d "$RUNNER_TEMP/energy-policy" native/android/policy/EnergyPolicy.java native/android/policy/EnergyPolicyTest.java
           java -cp "$RUNNER_TEMP/energy-policy" org.eattrio.preflight.EnergyPolicyTest
-          EATTRIO_APPROVED_DIST="$PWD/dist" node --test native/android/ci/pack-current.test.mjs
+          EATTRIO_APPROVED_DIST="$PWD/dist" node --test native/android/ci/pack-current.test.mjs native/android/ci/pack-ux.test.mjs
           node native/android/ci/pack-web.mjs dist "$RUNNER_TEMP/eattrio-native-web" > "$RUNNER_TEMP/native-assets.json"
+          EATTRIO_NATIVE_PACKED="$RUNNER_TEMP/eattrio-native-web" node --test native/android/ci/pack-ai.test.mjs
+          python -m unittest discover -s native/android/ci -p test_apk_assets.py
+      - name: Real mobile browser regression (synthetic fixtures only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          command -v ffmpeg
+          python -m venv "$RUNNER_TEMP/eattrio-qa-venv"
+          "$RUNNER_TEMP/eattrio-qa-venv/bin/pip" install --disable-pip-version-check --no-cache-dir 'playwright==1.62.0'
+          CHROME_PATH="$CHROME_PATH" "$RUNNER_TEMP/eattrio-qa-venv/bin/python" tests/browser-adaptive-energy.py
+          "$RUNNER_TEMP/eattrio-qa-venv/bin/python" native/android/ci/browser-adaptive-native.py --assets "$RUNNER_TEMP/eattrio-native-web" --chrome "$CHROME_PATH" --out "$RUNNER_TEMP/adaptive-browser"
+          "$RUNNER_TEMP/eattrio-qa-venv/bin/python" native/android/ci/browser-compact-native.py --assets "$RUNNER_TEMP/eattrio-native-web" --chrome "$CHROME_PATH" --out "$RUNNER_TEMP/compact-browser"
       - name: Compile native candidate with SDK36 and verify tests/lint
         shell: bash
         run: |

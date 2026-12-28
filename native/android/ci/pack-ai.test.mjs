@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import path from 'node:path';
+const dir=process.env.EATTRIO_NATIVE_PACKED;if(!dir)throw Error('Supply EATTRIO_NATIVE_PACKED');
+const mod=f=>import(pathToFileURL(path.join(dir,'src',f)));
+const {analyzeText,analyzePhoto}=await mod('photo-ai.js');
+const {renderCapture}=await mod('capture.js');
+const {makeDraft}=await mod('journal.js');
+const {todayKey}=await mod('domain.js');
+const estimate={name:'Synthetic meal',kcal:150,protein:10,fiber:3,portionLabel:'One serving',uncertainty:'Portion estimated'};
+const quota={state:'ready',dailyRemaining:3,lifetimeRemaining:10,resetAtUtc:'2027-01-01T00:00:00.000Z'};
+const caps={textConfigured:true,photoConfigured:true,voiceConfigured:true,voiceProvider:'cloudflare-whisper-v3-turbo',quota:{text:quota,photo:quota,voice:{...quota,lifetimeSecondsRemaining:300}}};
+const jpeg='/9j/wAALCAABAAEBAREA/9oACAEBAAA/AAH/2Q==';
+let calls=[],hooks=new Set(),ready=true;
+globalThis.window={location:{origin:'https://appassets.androidplatform.net'},EatTrioAi:{postMessage(raw){const x=JSON.parse(raw);calls.push(x);if(x.method==='cancel')return;const body=x.method==='GET'?(ready?caps:{...caps,textConfigured:false}):estimate;queueMicrotask(()=>hooks.forEach(f=>f({data:JSON.stringify({version:1,id:x.id,method:'response',status:200,body:JSON.stringify(body)})})))},addEventListener(_,f){hooks.add(f)},removeEventListener(_,f){hooks.delete(f)}}};
+test('packaged app uses actual original client with native bridge, preserves explicit text/photo consent',async()=>{
+ await assert.rejects(analyzeText({text:'Synthetic eggs',consent:false}));assert.equal(calls.length,0);
+ assert.deepEqual(await analyzeText({text:'Synthetic eggs',consent:true}),estimate);
+ assert.deepEqual(calls.map(x=>x.path),['/api/capabilities','/api/analyze-text']);
+ assert.deepEqual(JSON.parse(calls[1].body),{text:'Synthetic eggs',consent:true});
+ calls=[];await assert.rejects(analyzeText({text:'Synthetic eggs',consent:true,authorize:()=>false}));assert.ok(calls.every(x=>x.method==='GET'));
+ calls=[];ready=false;await assert.rejects(analyzeText({text:'Synthetic eggs',consent:true}));assert.ok(calls.every(x=>x.method==='GET'));ready=true;
+ calls=[];assert.deepEqual(await analyzePhoto({asset:{mime:'image/jpeg',data:jpeg},note:'Synthetic photo',consent:true,prepare:async()=>({mime:'image/jpeg',data:jpeg})}),estimate);
+ assert.deepEqual(calls.map(x=>x.path),['/api/capabilities','/api/analyze-photo']);
+ assert.equal(hooks.size,0);
+});
+test('actual packaged capture renders AI controls, not just manual',()=>{const date=todayKey(),draft=makeDraft({id:'synthetic',date,time:'12:00',mode:'text',now:new Date().toISOString()}),ctx={state:{drafts:[draft],assets:[],meals:[]},date,view:'capture',activeDraftId:draft.id,consents:{},photoState:{}};const html=renderCapture(ctx);assert.match(html,/enable-analyze-text/);assert.match(html,/to-review/)});

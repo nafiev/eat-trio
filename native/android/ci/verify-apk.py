@@ -32,7 +32,7 @@ inventory = json.loads(inventory_file.read_text())
 expected = {'assets/'+f['path']:f for f in inventory['files']}
 with ZipFile(apk) as z:
     profiles = verify_assets(z, expected, variant)
-assert {'assets/native-panel.mjs','assets/native-backup.mjs','assets/native-voice.mjs'} <= set(expected)
+assert {'assets/native-panel.mjs','assets/native-backup.mjs','assets/native-voice.mjs','assets/native-ai.mjs'} <= set(expected)
 assert {'assets/src/interaction.css','assets/src/pwa-update.css'} <= set(expected)
 assert 'assets/sw.js' not in expected and 'assets/_headers' not in expected
 tests = failures = errors = skipped = 0

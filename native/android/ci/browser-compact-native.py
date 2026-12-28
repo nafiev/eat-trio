@@ -1,5 +1,5 @@
 """Synthetic packaged Android UX QA: no physical Android hardware or providers."""
-import argparse, json, mimetypes, re, base64, time
+import argparse, json, mimetypes, re, base64, time, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 p=argparse.ArgumentParser()
@@ -12,7 +12,7 @@ origin='https://appassets.androidplatform.net'
 mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.ttf':'font/ttf','.webmanifest':'application/manifest+json'}
 init="""
 window.__qa={requests:[],scenario:'active',granted:true,totalGrant:false,backup:null,delay:0};
-function bridge(fn){let recv;return {addEventListener(_,f){recv=f},removeEventListener(){recv=null},postMessage(raw){const q=JSON.parse(raw);let r=fn(q);setTimeout(()=>recv?.({data:JSON.stringify(r)}),window.__qa.delay||15)}}}
+function bridge(fn){let receivers=new Set();return {addEventListener(_,f){receivers.add(f)},removeEventListener(_,f){receivers.delete(f)},postMessage(raw){const q=JSON.parse(raw);let r=fn(q);setTimeout(()=>receivers.forEach(f=>f({data:JSON.stringify(r)})),window.__qa.delay||15)}}}
 window.EatTrioNative=bridge(q=>{
  const x=window.__qa;x.requests.push(q);const r={version:1,id:q.id,method:q.method,status:'available'},zoneId='Asia/Bangkok';
  if(q.method==='status'||q.method==='requestConsent')return {...r,grantedTotal:x.granted&&x.totalGrant,grantedActive:x.granted,zoneId};
@@ -27,7 +27,16 @@ window.EatTrioNative=bridge(q=>{
 window.__qa.voice=[];
 window.__qa.micDenied=false;
 window.__qa.updateCalls=[];window.EatTrioUpdater={postMessage(v){window.__qa.updateCalls.push(v)}};
-window.EatTrioVoice=bridge(q=>{window.__qa.voice.push(q);return {version:1,id:q.id,method:q.method,status:window.__qa.micDenied?'denied':'ready'}});
+window.EatTrioVoice=bridge(q=>{window.__qa.voice.push(q);return {version:1,id:q.id,method:q.method,status:q.method==='start'&&window.__qa.micDenied?'denied':'ready',...(q.method==='stop'?{mime:'audio/mp4',base64:window.__qaSyntheticAudio}:{})}});
+window.__qa.ai=[];
+window.EatTrioAi=bridge(q=>{
+ window.__qa.ai.push(q);
+ const quota={state:'ready',dailyRemaining:3,lifetimeRemaining:10,resetAtUtc:'2027-01-01T00:00:00.000Z'};
+ const caps={textConfigured:true,photoConfigured:true,voiceConfigured:true,voiceProvider:'cloudflare-whisper-v3-turbo',quota:{text:quota,photo:quota,voice:{...quota,lifetimeSecondsRemaining:300}}};
+ const estimate={name:'Synthetic meal',kcal:150,protein:10,fiber:3,portionLabel:'One serving',uncertainty:'Portion estimated'};
+ const body=q.method==='GET'?caps:q.path==='/api/transcribe'?{text:'Synthetic recognized meal',detection:{language:'en',needsReview:false}}:estimate;
+ return {version:1,id:q.id,method:'response',status:200,body:JSON.stringify(body)};
+});
 window.EatTrioBackup=bridge(q=>{window.__qa.backup=JSON.parse(q.text);return {version:1,id:q.id,method:'saveBackup',status:'saved'}});
 """
 def wait_audio(audio, predicate, description, timeout=10):
@@ -39,6 +48,12 @@ def wait_audio(audio, predicate, description, timeout=10):
   time.sleep(.1)
  raise AssertionError(description)
 reports=[]
+# One synthetic AAC tone models the Android bridge payload without personal data
+# or a hardware microphone. Chrome actually decodes and converts it to WAV.
+tone=out/'synthetic-tone.m4a'
+subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:sample_rate=16000:duration=1.2','-ac','1','-c:a','aac','-b:a','64k',str(tone)],check=True)
+audio64=base64.b64encode(tone.read_bytes()).decode('ascii')
+init='window.__qaSyntheticAudio='+json.dumps(audio64)+';\n'+init
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=args.chrome,args=['--no-sandbox','--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required'])
@@ -86,59 +101,66 @@ with sync_playwright() as pw:
   page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
   assert page.locator('.rolling-detail').evaluate("e=>e.getBoundingClientRect().bottom<=document.querySelector('.action-dock').getBoundingClientRect().top+2")
   page.evaluate('window.scrollTo(0,0)')
-  # Voice does not open a mic on home/tap; explicitly record after typed note.
-  home.locator('[data-dock-action=voice]').click()
-  expect(page.locator('.native-local-voice')).to_be_visible()
+  def stored():
+   return page.evaluate("async()=>{const {openStore}=await import('/assets/src/store.js'),s=await openStore();try{return await s.read()}finally{s.close()}}")
+  def save_estimate():
+   expect(page.locator('.capture-title h1')).to_have_text('Review meal')
+   expect(page.locator('[data-draft-field="total.kcal"]')).to_have_value('150')
+   page.locator('[data-action=save-meal]').click();expect(home).to_be_visible()
+  def post_paths():return page.evaluate("window.__qa.ai.filter(q=>q.method==='POST').map(q=>q.path)")
+  def system_back():page.evaluate("()=>window.dispatchEvent(new Event('eattrio:native-back'))")
+  # Explicit typed estimation through original UI, no automatic request or save.
+  home.locator('[data-dock-action=text]').click();note=page.locator('[data-draft-field=note]');note.fill('Synthetic typed meal')
+  assert post_paths()==[]
+  page.locator('[data-action=enable-analyze-text]').click()
+  expect(page.locator('.capture-title h1')).to_have_text('Review meal');assert len(stored()['meals'])==0
+  assert post_paths()==['/api/analyze-text'];save_estimate()
+  # Native voice denial preserves typed note; explicit retry obtains synthetic AAC.
+  home.locator('[data-dock-action=voice]').click();expect(page.locator('.voice-panel')).to_be_visible()
   assert page.evaluate('window.__qa.voice.length')==0
-  note=page.locator('[data-draft-field=note]');note.fill('Synthetic typed meal')
+  note=page.locator('[data-draft-field=note]');note.fill('Synthetic typed voice note')
   page.evaluate('window.__qa.micDenied=true')
-  page.get_by_role('button',name='Record audio',exact=True).click()
-  expect(page.locator('[data-voice-status]')).to_contain_text('Microphone unavailable')
-  expect(note).to_have_value('Synthetic typed meal')
+  page.get_by_role('button',name='Record audio',exact=True).click();expect(page.locator('[data-voice-status]')).to_contain_text('Microphone permission denied')
+  expect(note).to_have_value('Synthetic typed voice note')
   page.evaluate('window.__qa.micDenied=false')
-  page.get_by_role('button',name='Record audio',exact=True).click()
-  expect(page.get_by_role('button',name='Stop recording')).to_be_visible()
+  page.get_by_role('button',name='Record audio',exact=True).click();expect(page.get_by_role('button',name='Stop recording')).to_be_visible()
   expect(page.get_by_role('button',name='Enter manually')).to_be_disabled()
-  page.wait_for_timeout(1000) # let the actual browser MediaRecorder receive synthetic samples
-  page.get_by_role('button',name='Stop recording').click()
-  audio=page.locator('audio');expect(audio).to_be_visible()
-  wait_audio(audio, "a=>a.readyState>=1", "Recorded audio not ready")
-  audio.evaluate('a=>a.play()')
-  wait_audio(audio, "a=>a.currentTime>0", "Recorded audio did not play")
-  audio.evaluate('a=>a.pause()')
-  expect(note).to_have_value('Synthetic typed meal')
-  assert not page.locator('[data-action=voice-send],[data-action=enable-voice-send],[data-voice-transcript]').count()
-  page.screenshot(path=str(out/f'local-voice-{width}.png'))
-  page.get_by_role('button',name='Enter manually').click()
-  expect(page.locator('audio')).to_have_count(0)
-  page.locator('[data-draft-field="total.kcal"]').fill('123')
-  page.locator('[data-action=save-meal]').click();expect(home).to_be_visible()
-  # Camera opens a direct capture-enabled input; chooser results stay local.
+  page.get_by_role('button',name='Stop recording').click();audio=page.locator('audio');expect(audio).to_be_visible()
+  audio.evaluate('a=>a.play()');wait_audio(audio,'a=>a.currentTime>0','Synthetic AAC did not play');audio.evaluate('a=>a.pause()')
+  assert post_paths()==['/api/analyze-text'];expect(note).to_have_value('Synthetic typed voice note')
+  page.locator('[data-action=enable-voice-send]').click()
+  expect(page.locator('[data-voice-transcript]')).to_have_value('Synthetic recognized meal')
+  assert post_paths()==['/api/analyze-text','/api/transcribe']
+  wav=base64.b64decode(page.evaluate("window.__qa.ai.find(q=>q.path==='/api/transcribe').body"));assert wav[:4]==b'RIFF' and wav[8:12]==b'WAVE' and len(wav)>3244
+  page.get_by_role('button',name='Add transcript',exact=True).click();expect(note).to_have_value(re.compile('Synthetic typed voice note.*Synthetic recognized meal',re.S))
+  page.locator('[data-action=analyze-text]').click();save_estimate()
+  # Camera direct input; selected image is sent only on explicit estimate.
   with page.expect_file_chooser() as pending:home.locator('[data-dock-action=camera]').click()
-  assert pending.value.element.get_attribute('capture')=='environment'
-  pending.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':png})
-  expect(page.locator('[data-photo-preview] img')).to_be_visible()
-  page.screenshot(path=str(out/f'local-camera-{width}.png'))
-  page.locator('[data-draft-field=note]').fill('Synthetic camera')
-  page.get_by_role('button',name='Enter manually').click()
-  page.locator('[data-draft-field="total.kcal"]').fill('77')
-  page.locator('[data-action=save-meal]').click();expect(home).to_be_visible()
-  # Gallery remains separate and a cancelled chooser creates no draft.
+  assert pending.value.element.get_attribute('capture')=='environment';pending.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':png})
+  expect(page.locator('[data-photo-preview] img')).to_be_visible();assert post_paths()==['/api/analyze-text','/api/transcribe','/api/analyze-text']
+  page.locator('[data-draft-field=note]').fill('Synthetic camera');page.locator('[data-action=enable-analyze-photo]').click();save_estimate()
+  # Separate gallery input: cancel creates no draft, then selected photo is analyzed.
   with page.expect_file_chooser() as pending:home.locator('[data-dock-action=gallery]').click()
-  assert pending.value.element.get_attribute('capture') is None
-  pending.value.set_files([])
-  state=page.evaluate("async()=>{const {openStore}=await import('/assets/src/store.js'),s=await openStore();try{return await s.read()}finally{s.close()}}")
-  assert len(state['meals'])==2 and len(state['drafts'])==0 and len(state['assets'])==1
-  assert len(page.evaluate('window.__qa.voice'))==2
+  assert pending.value.element.get_attribute('capture') is None;pending.value.set_files([])
+  assert len(stored()['drafts'])==0
+  with page.expect_file_chooser() as pending:home.locator('[data-dock-action=gallery]').click()
+  pending.value.set_files({'name':'synthetic.png','mimeType':'image/png','buffer':png});expect(page.locator('[data-photo-preview] img')).to_be_visible()
+  page.locator('[data-action=analyze-photo]').click();save_estimate()
+  assert post_paths()==['/api/analyze-text','/api/transcribe','/api/analyze-text','/api/analyze-photo','/api/analyze-photo']
+  assert len(stored()['meals'])==4 and len(stored()['drafts'])==0
+  # App-side system Back event: close details, keep unsaved draft, and return from settings.
+  home.locator('.target-kcal').click();expect(page.locator('.energy-dialog')).to_be_visible();system_back();expect(page.locator('.energy-dialog')).to_have_count(0);expect(home).to_be_visible()
+  home.locator('[data-dock-action=text]').click();page.locator('[data-draft-field=note]').fill('Synthetic unconfirmed draft');system_back();expect(home).to_be_visible()
+  assert len(stored()['meals'])==4 and len(stored()['drafts'])==1
   assert page.evaluate('window.__qa.updateCalls.length')==0
   page.locator('.bottom-nav [data-view="settings"]').click()
   page.get_by_role('button',name='Android package Private APK updates').click()
-  page.get_by_role('button',name='Private APK updates',exact=True).click()
-  assert page.evaluate('window.__qa.updateCalls')==['open']
+  page.get_by_role('button',name='Private APK updates',exact=True).click();assert page.evaluate('window.__qa.updateCalls')==['open']
+  system_back();expect(page.locator('.page-settings')).to_be_visible();system_back();expect(home).to_be_visible();system_back();expect(home).to_be_visible()
 
   assert not errors and not unexpected and not missing,(errors,unexpected,missing)
   assert not page.evaluate("window.__qaCSP.filter(x=>x==='connect-src'||x==='media-src')"), page.evaluate('window.__qaCSP')
-  reports.append({'width':width,'height':height,'status':'PASS','geometry':metrics,'mockNativeBridge':True,'syntheticBrowserAudio':True,'cameraChooserMock':True,'physicalDevice':False,'noNetwork':True,'manualDiary':True})
+  reports.append({'width':width,'height':height,'status':'PASS','geometry':metrics,'mockNativeBridge':True,'syntheticNativeAudio':True,'mockAiExplicitTextVoiceCameraGallery':True,'cameraChooserMock':True,'nativeBackEventMock':True,'physicalDevice':False,'noNetwork':True,'noProviderCalls':True})
   c.close()
  browser.close()
 (out/'browser-compact-native-result.json').write_text(json.dumps(reports,indent=2))

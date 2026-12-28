@@ -20,11 +20,11 @@ val stageEatTrioAssets by tasks.registering(Sync::class) {
     val rawPath = sourceAssets.orNull ?: throw GradleException("Supply -PeattrioAssetsDir=<absolute path to native web shell>")
     val src = file(rawPath)
     doFirst {
-        require(src.isDirectory && listOf("index.html","src/app.js","native-panel.mjs","native-panel.css","native-backup.mjs","native-voice.mjs","energy-policy.mjs").all { src.resolve(it).isFile }) { "Missing native web shell" }
+        require(src.isDirectory && listOf("index.html","src/app.js","native-panel.mjs","native-panel.css","native-backup.mjs","native-voice.mjs","native-ai.mjs","energy-policy.mjs").all { src.resolve(it).isFile }) { "Missing native web shell" }
         require(src.walkTopDown().none { Files.isSymbolicLink(it.toPath()) }) { "Symbolic links are not supported in native assets" }
     }
     from(src) {
-        include("index.html", "style.css", "manifest.webmanifest", "native-panel.mjs", "native-panel.css", "native-backup.mjs", "native-voice.mjs", "energy-policy.mjs", "src/*.js", "src/**/*.js", "src/*.mjs", "src/**/*.mjs", "src/**/*.json", "src/*.css", "src/**/*.css",
+        include("index.html", "style.css", "manifest.webmanifest", "native-panel.mjs", "native-panel.css", "native-backup.mjs", "native-voice.mjs", "native-ai.mjs", "energy-policy.mjs", "src/*.js", "src/**/*.js", "src/*.mjs", "src/**/*.mjs", "src/**/*.json", "src/*.css", "src/**/*.css",
             "icons/*.png", "icons/*.svg", "fonts/*.ttf", "fonts/*.woff", "fonts/*.woff2", "fonts/*.txt")
         exclude("**/.*", "**/.*/**", "**/*.map", "**/test/**", "**/tests/**")
     }

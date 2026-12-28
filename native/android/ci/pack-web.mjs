@@ -16,7 +16,7 @@ if(dist===out||out.startsWith(dist+path.sep)||dist.startsWith(out+path.sep))thro
 await fs.mkdir(out,{recursive:true});
 if((await fs.readdir(out)).length)throw Error('Output must be empty, not an existing deployment');
 for(const entry of ['index.html','style.css','manifest.webmanifest','src','fonts','icons'])await fs.cp(path.join(dist,entry),path.join(out,entry),{recursive:true,errorOnExist:true,force:false,dereference:false});
-for(const entry of ['native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs']) await fs.copyFile(path.join(android,'web',entry),path.join(out,entry));
+for(const entry of ['native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs','native-ai.mjs']) await fs.copyFile(path.join(android,'web',entry),path.join(out,entry));
 await fs.copyFile(path.join(repo,'native/contract/energy-policy.mjs'),path.join(out,'energy-policy.mjs'));
 function once(text,before,after){if(text.split(before).length!==2)throw Error('Unexpected approved shell structure');return text.replace(before,after);}
 const indexFile=path.join(out,'index.html');
@@ -31,7 +31,7 @@ await fs.writeFile(indexFile,index);
 await fs.writeFile(path.join(out,'src/pwa.js'),`
 const help='This candidate uses an installed Android application with a bundled local app shell. Keep a private backup; uninstalling can remove local records.';
 export function installStatus(){
- return {supported:true,installed:true,promptAvailable:false,offlineReady:true,controlled:false,updateReady:false,registrationState:'bundled',online:false,storagePersistent:null,cacheVersion:null,installationHelp:help,message:help};
+ return {supported:true,installed:true,promptAvailable:false,offlineReady:true,controlled:false,updateReady:false,registrationState:'bundled',online:globalThis.navigator?.onLine!==false,storagePersistent:null,cacheVersion:null,installationHelp:help,message:help};
 }
 export async function registerPWA(){return installStatus();}
 export async function checkForUpdate(){return installStatus();}
@@ -45,17 +45,10 @@ const screensFile=path.join(out,'src/screens.js');
 let screens=await fs.readFile(screensFile,'utf8');
 for(const [a,b] of [
  ["settingRow('Install / update','App and offline access'","settingRow('Android package','Private APK updates'"],
- ["settingRow('AI & privacy',count?count+' permissions enabled':'Optional AI'","settingRow('AI & privacy','Offline pilot'"],
  ['Stored on this device. Export before clearing browser data or switching devices.','Stored on this device. Export before clearing app data or switching devices.'],
  ['Browser storage is not guaranteed permanent. Keep a private backup.','Android app storage is not guaranteed permanent. Keep a private backup.'],
  ['Includes diary, targets, local energy profile, saved manual active values and supported draft assets. Keep it private.','Includes diary, targets, local energy profile, saved manual active values and supported draft assets; excludes Health Connect readings. Keep it private.'],
 ])screens=once(screens,a,b);
-const aiStart=screens.indexOf('function aiSettings(ctx){'),aiEnd=screens.indexOf('function about(ctx){',aiStart);
-if(aiStart<0||aiEnd<=aiStart)throw Error('Unexpected approved AI settings');
-screens=screens.slice(0,aiStart)+`function aiSettings(ctx){
- return wrap(ctx,\`\${title('AI & privacy')}<section class="card"><h2>Offline Android pilot</h2><p>Voice records and plays locally, without automatic transcription. Camera and gallery attach photos locally. All food descriptions and nutrition values are entered manually. Remote AI is not enabled in this pilot. Health Connect reads only the selected date and remains on the device.</p></section>\`,{back:'settings'});
-}
-`+screens.slice(aiEnd);
 // Home gives an at-a-glance budget/source line; the existing controls stay
 // behind a native disclosure. The calorie tile opens the unchanged detail sheet.
 screens=once(screens,'function budgetInfo(b,date){','function budgetInfo(b,date,compact=false){');
@@ -76,61 +69,46 @@ screens=screens.slice(0,start)+`function install(ctx){
 }
 `+screens.slice(end);
 await fs.writeFile(screensFile,screens);
-// Native capture is local only; the regular browser workflow remains unchanged.
+// Preserve the original consented capture UI; disable manual navigation only
+// while the native recording/transcribing session is in flight.
 const captureFile=path.join(out,'src/capture.js');
 let capture=await fs.readFile(captureFile,'utf8');
-const capStart=capture.indexOf('function voicePanel('),capEnd=capture.indexOf('function review',capStart);
-if(capStart<0||capEnd<=capStart)throw Error('Unexpected approved capture body');
-capture=capture.slice(0,capStart)+`function captureBody(d,state,v={}){
- const photo=d.mode==='photo',isVoice=d.mode==='voice',status=v.status||'idle';
- const voiceBusy=isVoice&&['requesting','recording','finalizing'].includes(status);
- let controls='';
- if(isVoice){
-  const control=status==='recording'?action('Stop recording','voice-stop','primary'):status==='requesting'||status==='finalizing'?action('Cancel recording','voice-cancel','secondary'):status==='recorded'?action('Record again','voice-record','secondary')+action('Discard audio','voice-cancel','danger'):action('Record audio','voice-record','primary',v.supported?'':'disabled');
-  controls=\`<section class="voice-panel native-local-voice" aria-label="Local voice recording">
-  \${status==='recorded'&&typeof v.audioUrl==='string'&&v.audioUrl.startsWith('blob:')?'<audio controls preload="metadata" src="'+e(v.audioUrl)+'" aria-label="Play recorded audio locally"></audio>':''}
-  \${status==='recording'||status==='recorded'?'<p data-voice-timer class="voice-timer">'+e(v.duration||0)+' / 45 sec</p>':''}
-  \${v.message?'<p role="status" class="muted" data-voice-status>'+e(v.message)+'</p>':''}
-  <div class="voice-controls">\${control}</div>
-  <p class="muted">Local audio only (up to 45 sec). No transcription. Type the description below; leaving this screen discards audio.</p></section>\`;
- }
- const main=action('Enter manually','to-review',isVoice&&['idle','error'].includes(status)?'secondary':'primary',voiceBusy?'disabled':'');
- return \`<div class="capture-content">\${photo?\`<div class="capture-photo-frame"><div data-photo-preview>\${preview(d,state)||'<p class="muted">No photo selected.</p>'}</div>\${action(d.assetId?'Replace photo':'Choose a photo','replace-photo','secondary')}</div>\`:''}
- \${controls}\${textField(photo?'Note (optional)':isVoice?'Meal description (type or edit)':'What did you eat?','note',d.note)}
- \${disclosure('Meal name (optional)','capture-name',field('Meal name','name','text',d.name,'maxlength="160" autocomplete="off"'))}
- </div>\${pinned(main,'Nutrition is entered manually.')}\${footer(d)}\`;
-}
-`+capture.slice(capEnd);
-capture=once(capture,'Local until you choose AI. JPEG, PNG or WebP, up to 12 MiB and 25 megapixels. If the camera fails, try Gallery.','Local photo attachment. JPEG, PNG or WebP, up to 12 MiB and 25 megapixels. If the camera fails, try Gallery. No remote AI.');
+capture=once(capture,"${canEstimate?action('Enter manually','to-review','secondary'):''}","${canEstimate?action('Enter manually','to-review','secondary',voiceBusy?'disabled':''):''}");
 await fs.writeFile(captureFile,capture);
 
-// Reuse the tested bounded real MediaRecorder lifecycle, but arm through the
-// main-frame native bridge before requesting the microphone. No provider send.
+// Android MediaRecorder, permission and bounded transient audio through the native bridge.
+// Original provider consent and WAV conversion remain in use.
 const voiceFile=path.join(out,'src/voice.js');
 let voice=await fs.readFile(voiceFile,'utf8');
-voice="import {canArmNativeVoice,armNativeVoice} from '../native-voice.mjs';\n"+voice;
-voice=once(voice,"if(!env.isSecureContext||", "if(!canArmNativeVoice(env)||!env.isSecureContext||");
-voice=once(voice,"clearTimeout(s.deadline);s.abort?.abort();","clearTimeout(s.deadline);s.armAbort?.abort();s.abort?.abort();");
-voice=once(voice,"['idle','error','review'].includes(status)","['idle','error','review','recorded'].includes(status)");
-voice=once(voice,"stream=await env.navigator.mediaDevices.getUserMedia({audio:true,video:false});","s.armAbort=new AbortController();await armNativeVoice(env,{signal:s.armAbort.signal});\n   if(session!==s)return false;\n   if(env.document?.visibilityState==='hidden'){fail(s,'Recording stopped because the app is not visible.');return false;}\n   stream=await env.navigator.mediaDevices.getUserMedia({audio:true,video:false});");
-voice=once(voice,"Recording ready. Audio stays in memory until you choose Transcribe.","Recording ready. Play locally or type the description.");
-voice=once(voice,"Microphone permission denied. You can enable it in browser settings or type instead.","Microphone permission denied. Check Android app permissions or type instead.");
-const sendStart=voice.indexOf(' async function send('),sendEnd=voice.indexOf(' function edit(',sendStart);
-if(sendStart<0||sendEnd<=sendStart)throw Error('Unexpected approved voice send handler');
-voice=voice.slice(0,sendStart)+' async function send(){return false;}\n'+voice.slice(sendEnd);
+voice="import {canArmNativeVoice,nativeVoice} from '../native-voice.mjs';\n"+voice;
+voice=once(voice," if(!env.isSecureContext||typeof env.navigator?.mediaDevices?.getUserMedia!=='function'||typeof env.MediaRecorder!=='function')return false;\n return typeof env.MediaRecorder.isTypeSupported==='function'&&FORMATS.some(t=>env.MediaRecorder.isTypeSupported(t));"," return canArmNativeVoice(env);");
+voice=once(voice,"clearTimeout(s.deadline);s.abort?.abort();","clearTimeout(s.deadline);s.nativeAbort?.abort();s.abort?.abort();if(s.nativeActive)void nativeVoice('cancel',env).catch(()=>{});");
+const nativeStart=voice.indexOf(' function stop(){'),nativeEnd=voice.indexOf(' async function send(',nativeStart);
+if(nativeStart<0||nativeEnd<=nativeStart)throw Error('Voice controller changed');
+voice=voice.slice(0,nativeStart)+`
+ async function stop(){const s=session;if(!s||status!=='recording')return;status='finalizing';clearInterval(s.tick);clearTimeout(s.limit);duration=Math.min(MAX_SECONDS,Math.max(1,Math.round((Date.now()-s.started)/1000)));emit();
+  try{const blob=await nativeVoice('stop',env,{signal:s.nativeAbort.signal});if(session!==s)return;s.nativeActive=false;s.blob=blob;s.audioUrl=env.URL?.createObjectURL(blob);status='recorded';message='Recording ready. Play locally or choose Transcribe.';emit();}
+  catch{fail(s,'Could not finish recording. Try again or type.');}}
+ async function start(draftId){
+  if(!['idle','error','review','recorded'].includes(status)||typeof draftId!=='string'||!draftId)return false;
+  cancel({notify:false});if(!voiceSupport(env)){status='error';message='Android microphone unavailable.';emit();return false;}
+  const s={token:++token,draftId,parts:[],bytes:0,nativeAbort:new AbortController(),nativeActive:true};session=s;status='requesting';message='Waiting for Android microphone permission…';emit();
+  try{await nativeVoice('start',env,{signal:s.nativeAbort.signal});if(session!==s)return false;s.started=Date.now();status='recording';message='Recording…';s.limit=setTimeout(()=>void stop(),MAX_SECONDS*1000);s.tick=setInterval(()=>{if(session===s&&status==='recording'){duration=Math.min(MAX_SECONDS,Math.floor((Date.now()-s.started)/1000));emit();}},1000);emit();return true;}
+  catch(e){fail(s,e?.message==='Microphone permission denied'?'Microphone permission denied. Check Android app permissions.':'Microphone unavailable. Try again or type instead.');return false;}
+ }
+`+voice.slice(nativeEnd);
+voice="import {nativeAiFetch} from '../native-ai.mjs';\n"+voice;
+voice=voice.replaceAll('env.fetch','nativeAiFetch');
 await fs.writeFile(voiceFile,voice);
 
 // Native backup uses Android SAF, not a browser blob download. No local
 // diary mutation or export of separate Health Connect preview snapshots.
 const appFile=path.join(out,'src/app.js');
 let app=await fs.readFile(appFile,'utf8');
-const analysisStart=app.indexOf('async function requestAnalysis('),analysisEnd=app.indexOf('const confirmAction=',analysisStart);
-if(analysisStart<0||analysisEnd<=analysisStart)throw Error('Unexpected approved analysis handler');
-app=app.slice(0,analysisStart)+'async function requestAnalysis(){return;}\n'+app.slice(analysisEnd);
-app=once(app," case 'check-ai-availability': {const abort=new AbortController(),timer=setTimeout(()=>abort.abort('timeout'),8000);try{aiAvailability=await readAiAvailability(globalThis.fetch,abort.signal);}finally{clearTimeout(timer);}render({preserve:true});break;}"," case 'check-ai-availability': break;");
-app=once(app,"if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false))","if(voice.state().status==='recording')voice.stop();else if(voice.state().status==='requesting')voice.cancel({notify:false});run(()=>flushPending(false))");
-app="import {saveNativeBackup} from '../native-backup.mjs';\n"+app;
-app=once(app," case 'check-ai-availability': break;"," case 'check-ai-availability': break;\n case 'native-update-open': {if(nativeOrigin()&&typeof window.EatTrioUpdater?.postMessage==='function')window.EatTrioUpdater.postMessage('open');else setNotice('Private updates unavailable in this environment.');break;}");
+app=once(app,"if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false))","if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false))");
+app="import {saveNativeBackup} from '../native-backup.mjs';\nimport {nativeAiFetch} from '../native-ai.mjs';\n"+app;
+app=app.replaceAll('globalThis.fetch','nativeAiFetch');
+app=once(app," case 'check-ai-availability': {"," case 'native-update-open': {if(nativeOrigin()&&typeof window.EatTrioUpdater?.postMessage==='function')window.EatTrioUpdater.postMessage('open');else setNotice('Private updates unavailable in this environment.');break;}\n case 'check-ai-availability': {");
 const from=app.indexOf(" case 'export': {"),to=app.indexOf(" case 'restore': {",from);
 if(from<0||to<=from)throw Error('Unexpected approved export handler');
 app=app.slice(0,from)+`
@@ -140,7 +118,18 @@ app=app.slice(0,from)+`
   render({preserve:true});break;
  }
 `+app.slice(to);
+// Dispatch system Back through the exact same UI actions. Escape an open dialog first.
+app+=`
+window.addEventListener('eattrio:native-back',()=>{if(confirmationOpen()){cancelConfirmation();return;}if(energyDetail){closeEnergyDetail();return;}const back=app.querySelector('[data-action="back-draft"]:not([disabled]),.masthead .back:not([disabled])');if(back){back.click();return;}if(view!=='home')app.querySelector('.brand-home')?.click();});
+`;
 await fs.writeFile(appFile,app);
+// Route only existing explicit optional AI functions through the native transport.
+for(const file of ['photo-ai.js','ai-capabilities.js']){
+ const target=path.join(out,'src',file);
+ const code=await fs.readFile(target,'utf8');
+ await fs.writeFile(target,"import {nativeAiFetch} from '../native-ai.mjs';\n"+code.replaceAll('globalThis.fetch','nativeAiFetch'));
+}
+
 async function files(dir,prefix=''){
  let result=[];
  for(const e of (await fs.readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){
