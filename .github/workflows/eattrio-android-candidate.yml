@@ -67,11 +67,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          CHROME_PATH="$(command -v google-chrome || command -v chromium)"
-          test -x "$CHROME_PATH"
-          command -v ffmpeg
           python -m venv "$RUNNER_TEMP/eattrio-qa-venv"
           "$RUNNER_TEMP/eattrio-qa-venv/bin/pip" install --disable-pip-version-check --no-cache-dir 'playwright==1.62.0'
+          CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if ! test -x "$CHROME_PATH"; then
+            "$RUNNER_TEMP/eattrio-qa-venv/bin/python" -m playwright install chromium
+            CHROME_PATH="$("$RUNNER_TEMP/eattrio-qa-venv/bin/python" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          fi
+          test -x "$CHROME_PATH"
+          "$CHROME_PATH" --version
           CHROME_PATH="$CHROME_PATH" "$RUNNER_TEMP/eattrio-qa-venv/bin/python" tests/browser-adaptive-energy.py
           "$RUNNER_TEMP/eattrio-qa-venv/bin/python" native/android/ci/browser-adaptive-native.py --assets "$RUNNER_TEMP/eattrio-native-web" --chrome "$CHROME_PATH" --out "$RUNNER_TEMP/adaptive-browser"
           "$RUNNER_TEMP/eattrio-qa-venv/bin/python" native/android/ci/browser-compact-native.py --assets "$RUNNER_TEMP/eattrio-native-web" --chrome "$CHROME_PATH" --out "$RUNNER_TEMP/compact-browser"

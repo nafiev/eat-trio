@@ -1,5 +1,5 @@
 """Synthetic packaged Android UX QA: no physical Android hardware or providers."""
-import argparse, json, mimetypes, re, base64, time, subprocess
+import argparse, json, mimetypes, re, base64, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 p=argparse.ArgumentParser()
@@ -50,9 +50,10 @@ def wait_audio(audio, predicate, description, timeout=10):
 reports=[]
 # One synthetic AAC tone models the Android bridge payload without personal data
 # or a hardware microphone. Chrome actually decodes and converts it to WAV.
-tone=out/'synthetic-tone.m4a'
-subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:sample_rate=16000:duration=1.2','-ac','1','-c:a','aac','-b:a','64k',str(tone)],check=True)
-audio64=base64.b64encode(tone.read_bytes()).decode('ascii')
+# Reproducible from ffmpeg sine=frequency=440:sample_rate=16000:duration=1.2,
+# mono AAC 32kbps; fixture contains no speech or real user recording.
+tone=Path(__file__).parent/'fixtures'/'synthetic-tone.m4a.b64'
+audio64=base64.b64encode(base64.b64decode(tone.read_text())).decode('ascii')
 init='window.__qaSyntheticAudio='+json.dumps(audio64)+';\n'+init
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')
 with sync_playwright() as pw:
