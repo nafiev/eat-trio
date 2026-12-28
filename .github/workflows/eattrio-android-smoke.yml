@@ -1,0 +1,80 @@
+# One-time Android system smoke; no signing/release, secrets, cache or artifacts.
+name: EatTrio Android system smoke (held candidate)
+on:
+  push:
+    branches: [candidate/android-emulator-smoke-final-20261228]
+    paths: ['.github/workflows/eattrio-android-smoke.yml', '.github/eattrio-android-smoke.py']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'nafiev/eat-trio' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check exact held source, existing license, KVM and image
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = c8ac48f96a0051725910a077d7c38b8607617a24
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/eattrio-android-smoke.py .github/workflows/eattrio-android-smoke.yml)"
+          test -s "$ANDROID_HOME/licenses/android-sdk-license" || { echo "::error::BLOCKED: no preexisting SDK license"; exit 1; }
+          test -c /dev/kvm || { echo "::error::BLOCKED: /dev/kvm absent"; exit 1; }
+          sudo chmod u+rw,g+rw,o+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm || { echo "::error::BLOCKED: KVM inaccessible"; exit 1; }
+          df -h "$ANDROID_HOME"
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # Never answer yes or accept a new license: EOF makes the tool fail closed.
+          timeout 420 "$SDK" --install 'emulator' 'platform-tools' 'system-images;android-35;default;x86_64' </dev/null || { echo "::error::BLOCKED: emulator/image install failed without fresh license acceptance"; exit 1; }
+          test -x "$ANDROID_HOME/platform-tools/adb" || { echo "::error::BLOCKED: platform-tools adb absent"; exit 1; }
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          "$ANDROID_HOME/platform-tools/adb" version
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -f "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Build exact ephemeral debug APK
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.13-bin.zip
+          (cd "$RUNNER_TEMP"; echo '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip' | sha256sum -c -; unzip -q gradle.zip; rm gradle.zip)
+          npm run build
+          node native/android/ci/pack-web.mjs dist "$RUNNER_TEMP/eattrio-native-web" > "$RUNNER_TEMP/native-assets.json"
+          "$RUNNER_TEMP/gradle-8.13/bin/gradle" -p native/android/project --no-daemon :app:assembleDebug "-PeattrioAssetsDir=$RUNNER_TEMP/eattrio-native-web"
+          sha256sum native/android/project/app/build/outputs/apk/debug/app-debug.apk
+      - name: Boot fresh API35 system and execute adb smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ADB="$ANDROID_HOME/platform-tools/adb"
+          test -x "$ADB"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name eat-trio-smoke --package 'system-images;android-35;default;x86_64' --device pixel_2
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          # Official Android emulator supports QEMU_AUDIO_DRV=alsa. Restrict
+          # ALSA default PCM to a virtual null device, no physical host input.
+          printf 'pcm.!default { type null }\n' > "$RUNNER_TEMP/alsa-null.conf"
+          export QEMU_AUDIO_DRV=alsa
+          export ALSA_CONFIG_PATH="$RUNNER_TEMP/alsa-null.conf"
+          "$ANDROID_HOME/emulator/emulator" -avd eat-trio-smoke -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -accel on -memory 2048 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap '"$ADB" emu kill || true; kill "$emu" 2>/dev/null || true; tail -50 "$RUNNER_TEMP/emulator.log"' EXIT
+          timeout 180 "$ADB" wait-for-device
+          timeout 180 bash -c 'until [ "$("$ADB" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          "$ADB" shell input keyevent 82
+          "$ADB" shell settings put global window_animation_scale 0
+          "$ADB" shell settings put global transition_animation_scale 0
+          "$ADB" shell settings put global animator_duration_scale 0
+          "$ADB" shell svc wifi disable
+          "$ADB" shell svc data disable
+          "$ADB" install native/android/project/app/build/outputs/apk/debug/app-debug.apk
+          python .github/eattrio-android-smoke.py
