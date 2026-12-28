@@ -71,6 +71,7 @@ screens=once(screens,' <section class="energy-sheet-total">',` <section class="n
  <h3>Daily calorie target</h3>
  <p><strong>\${esc(budget?.target===null?'Unavailable':vesselQuantity(budget.target)+' kcal')}</strong> · \${budget.estimated?'Estimated BMR + active ± adjustment':'Fixed target'}</p>
  <p class="muted">Estimated budget is not measured total daily energy expenditure. Current profile and adjustment apply to this selected day.</p>
+ \${!budget.estimated?button("Edit fixed target","nav",{view:"target-settings"},"btn-soft"):""}
  \${budgetInfo(budget,date)}
  \${budget.bmr!==null?button("Edit profile","nav",{view:"budget-profile"},"btn-soft"):""}
  <div class="native-health-anchor"></div>
