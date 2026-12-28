@@ -1,6 +1,6 @@
 """CI candidate only: verify package, permission surface, tests and assets."""
 from pathlib import Path
-from hashlib import sha256
+from apk_assets import verify_assets
 from zipfile import ZipFile
 import json
 import re
@@ -28,11 +28,7 @@ assert required <= permissions <= allowed, f"unexpected merged permission set {p
 inventory = json.loads(inventory_file.read_text())
 expected = {'assets/'+f['path']:f for f in inventory['files']}
 with ZipFile(apk) as z:
-    actual = {n for n in z.namelist() if n.startswith('assets/') and not n.endswith('/')}
-    assert actual == set(expected), f"unexpected asset set: missing={set(expected)-actual}, extra={actual-set(expected)}"
-    for name, meta in expected.items():
-        data = z.read(name)
-        assert len(data) == meta['bytes'] and sha256(data).hexdigest() == meta['sha256'], name
+    profiles = verify_assets(z, expected, variant)
 assert 'assets/native-panel.mjs' in expected and 'assets/native-backup.mjs' in expected
 assert {'assets/src/interaction.css','assets/src/pwa-update.css'} <= set(expected)
 assert 'assets/sw.js' not in expected and 'assets/_headers' not in expected
@@ -44,4 +40,4 @@ for file in (Path('native/android/project/app/build/test-results') / f'test{vari
     errors += int(suite.get('errors', 0))
     skipped += int(suite.get('skipped', 0))
 assert tests > 0 and failures == errors == skipped == 0, f"JUnit tests={tests} failures={failures} errors={errors} skipped={skipped}"
-print(f'APK package/version/sdk/permissions PASS, {len(expected)}/{len(expected)} exact asset bytes, JUnit {tests}/{tests} PASS')
+print(f'APK package/version/sdk/permissions PASS, {len(expected)}/{len(expected)} exact shell asset bytes, {profiles} release-only ART profiles, JUnit {tests}/{tests} PASS')
