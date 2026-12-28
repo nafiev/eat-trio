@@ -1,0 +1,17 @@
+.native-health-panel{display:grid;gap:8px;padding:14px;min-width:0}
+.native-health-panel h2,.native-health-panel p{margin:0;overflow-wrap:anywhere}
+.native-health-panel .native-muted{font-size:.86rem;color:var(--muted,#4b4059);line-height:1.45}
+.native-energy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.native-energy-grid div{display:grid;gap:3px;min-width:0}
+.native-energy-grid strong{font-size:1.12rem;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.native-actions{display:flex;flex-wrap:wrap;gap:8px}
+.native-health-panel .native-actions button{min-height:44px;flex:1 1 130px;white-space:normal}
+.native-health-panel button[aria-pressed=true]{background:#f3e8ff;color:#4f1986;border-color:#7029b9}
+.native-preview{font-weight:700;color:#4f1986}
+
+.native-provenance{font-size:.86rem;color:var(--muted,#4b4059)}
+.native-provenance summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#532987}
+.native-provenance p{padding-top:4px}
+
+/* Offline native pilot exposes only implemented capture actions. */
+.action-dock-inner{grid-template-columns:repeat(2,minmax(0,1fr))}

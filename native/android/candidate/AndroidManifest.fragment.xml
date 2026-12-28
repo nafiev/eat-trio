@@ -1,0 +1,12 @@
+<!-- Candidate review fragment only; not a buildable merged manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <queries><package android:name="com.google.android.apps.healthdata" /></queries>
+    <application android:usesCleartextTraffic="false" android:allowBackup="false">
+        <!-- Implement the permission rationale Activity for Android 13 and earlier
+        and a START_VIEW_PERMISSION_USAGE activity-alias with required permissions for Android 14+.
+        Native consent is explicit and read-only. No INTERNET, CAMERA, storage, write,
+        background or history permission is proposed for the minimum pilot. -->
+    </application>
+</manifest>
