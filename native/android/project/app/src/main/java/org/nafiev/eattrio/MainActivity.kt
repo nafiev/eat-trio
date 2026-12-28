@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
             WebViewCompat.addWebMessageListener(web, "EatTrioAi", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
                 if (mainFrame && origin.toString()==BridgeRequest.LOCAL_ORIGIN && trustedIndex()) nativeAi.handle(message.data ?: return@addWebMessageListener,reply)
             }
-            WebViewCompat.addWebMessageListener(web, "EatTrioUpdater", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, _ ->
+            WebViewCompat.addWebMessageListener(web, "EatTrioUpdater", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
                 val action=message.data ?: return@addWebMessageListener
                 if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && action in setOf("status","check","update")) {
                     updater.handle(action,reply,files==null&&backup==null&&audioRequest==null&&recorder==null&&!healthBusy)
