@@ -55,15 +55,29 @@ with sync_playwright() as pw:
    expect(budget).to_be_visible()
   def close_budget():
    if page.locator('.energy-dialog').count():page.get_by_role('button',name='Close energy details').click()
+  def open_target():
+   open_budget()
+   details=page.locator('[data-disclosure=calorie-target]')
+   if not details.evaluate('d=>d.open'):details.locator(':scope > summary').click()
+  def open_balance():
+   open_budget()
+   details=page.locator('[data-disclosure=calorie-balance]')
+   if not details.evaluate('d=>d.open'):details.locator(':scope > summary').click()
   def open_health():
    open_budget()
    details=panel.locator('.native-health-disclosure')
    if not details.evaluate('d=>d.open'):details.locator(':scope > summary').click()
   open_budget();expect(budget).to_contain_text('Active: Unknown')
+  expect(page.locator('[data-calorie-remaining]')).to_contain_text('—')
+  expect(page.locator('[data-calorie-target]')).to_contain_text('2,000')
+  assert not page.locator('[data-disclosure=calorie-target]').evaluate('d=>d.open')
+  assert not page.locator('[data-disclosure=calorie-balance]').evaluate('d=>d.open')
+  assert not page.locator('[data-disclosure=calorie-other]').evaluate('d=>d.open')
+  expect(panel.get_by_role('button',name='Refresh',exact=True)).to_be_visible()
   today=page.locator('#selected-date').input_value()
   # Synthetic user profile: 10*70 + 6.25*170 - 5*40 +5 = 1567.5 kcal.
-  open_budget()
-  budget.get_by_role('button',name='Set profile',exact=True).click()
+  open_target()
+  page.get_by_role('button',name='Set profile',exact=True).click()
   form=page.locator('#energy-profile-form')
   expect(form).to_be_visible()
   form.locator('[name=sex]').select_option('male')
@@ -85,7 +99,7 @@ with sync_playwright() as pw:
   expect(budget).to_contain_text('Not total expenditure')
   expect(vessel).to_have_attribute('aria-label',re.compile(r'1,567\.5'))
   # Save a total independently; it must not change estimated budget or remove the active zero.
-  open_budget();page.get_by_role('button',name=re.compile(r'^Add (total )?expenditure$')).click()
+  open_balance();page.get_by_role('button',name=re.compile(r'^Add (total )?expenditure$')).click()
   expect(exp.locator('[name=type][value=total]')).to_be_checked()
   exp.locator('[name=kcal]').fill('2345')
   exp.locator('button[type=submit]').click()
@@ -132,7 +146,7 @@ with sync_playwright() as pw:
   open_budget();expect(budget).to_contain_text('Active: 300 kcal')
   expect(vessel).to_have_attribute('aria-label',re.compile(r'1,867\.5'))
   # Native-only target adjustment and display modes, measured expenditure remains separate.
-  open_budget()
+  open_target()
   pref=page.locator('#native-calorie-form')
   pref.locator('[name=display]').select_option('eaten')
   pref.locator('[name=mode]').select_option('deficit');pref.locator('[name=magnitude]').fill('200')
@@ -141,7 +155,7 @@ with sync_playwright() as pw:
   expect(vessel.locator('.vessel-copy-base .native-calorie-mode')).to_have_text('Eaten')
   close_budget();page.reload(wait_until='domcontentloaded')
   expect(vessel.locator('.vessel-copy-base .native-calorie-mode')).to_have_text('Eaten')
-  open_budget();pref.locator('[name=display]').select_option('remaining')
+  open_target();pref.locator('[name=display]').select_option('remaining')
   pref.locator('[name=mode]').select_option('surplus');pref.locator('[name=magnitude]').fill('100')
   pref.get_by_role('button',name='Save calorie preferences').click()
   expect(vessel).to_have_attribute('aria-label',re.compile(r'1,967\.5'))

@@ -43,7 +43,7 @@ import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
-    private lateinit var updater: PrivateAndroidUpdater
+    private lateinit var updater: PublicAndroidUpdater
     private lateinit var nativeAi: NativeAiBridge
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var healthBusy = false
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nativeAi = NativeAiBridge(this)
-        updater = PrivateAndroidUpdater(this, BuildConfig.UPDATE_CLIENT_ID, BuildConfig.UPDATE_REPO, BuildConfig.UPDATE_OWNER_ID)
+        updater = PublicAndroidUpdater(this)
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         // Remove only stale, prior-process camera outputs from the private cache subdirectory.
         File(cacheDir, "eattrio-camera").listFiles()?.filter { it.isFile && it.name.startsWith("capture-") && it.name.endsWith(".jpg") && System.currentTimeMillis()-it.lastModified()>CAMERA_CACHE_AGE }?.forEach { it.delete() }
@@ -306,7 +306,10 @@ class MainActivity : ComponentActivity() {
                 if (mainFrame && origin.toString()==BridgeRequest.LOCAL_ORIGIN && trustedIndex()) nativeAi.handle(message.data ?: return@addWebMessageListener,reply)
             }
             WebViewCompat.addWebMessageListener(web, "EatTrioUpdater", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, _ ->
-                if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && message.data == "open" && files == null && backup == null && audioRequest == null && recorder == null && !healthBusy) updater.menu()
+                val action=message.data ?: return@addWebMessageListener
+                if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && action in setOf("status","check","update")) {
+                    updater.handle(action,reply,files==null&&backup==null&&audioRequest==null&&recorder==null&&!healthBusy)
+                }
             }
             WebViewCompat.addWebMessageListener(web, "EatTrioBackup", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
                 if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN) {

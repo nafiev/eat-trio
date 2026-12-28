@@ -117,8 +117,7 @@ with sync_playwright() as pw:
   expect(page.locator('.page-history')).to_be_visible();expect(panel).to_be_visible()
   from datetime import date, timedelta
   previous=(date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())"))-timedelta(days=1))
-  if page.locator('.calendar-day[data-date="'+previous.isoformat()+'"]').count()==0:page.get_by_role('button',name='Previous month').click()
-  page.locator('.calendar-day[data-date="'+previous.isoformat()+'"]').click()
+  page.locator("#selected-date").fill(previous.isoformat())
   expect(panel).to_contain_text(previous.strftime('%d-%m-%Y'))
   page.evaluate("window.__qa.scenario='active'")
   open_health()
@@ -158,8 +157,10 @@ with sync_playwright() as pw:
   assert len(backup['data']['meals'])==2 and len(backup['data']['assets'])==1
   assert not re.search('Health Connect|2000.123|441.1947',json.dumps(backup))
   page.get_by_role('button',name='Go back').click()
-  page.get_by_role('button',name='Android package Private APK updates').click()
-  expect(page.locator('.install-card')).to_contain_text('Bundled offline app shell')
+  page.get_by_role('button',name='Android package · app details').click()
+  expect(page.locator('.page-install .native-updates-card')).to_contain_text('Installed version')
+  page.locator('[data-disclosure="native-app-storage"] summary').click()
+  expect(page.locator('[data-disclosure="native-app-storage"]')).to_contain_text('Bundled offline app shell')
   assert not errors and not unexpected and not missing,(errors,unexpected,missing)
   reports.append({'width':width,'status':'PASS','nativeBridge':'synthetic','noNetwork':True,'manualJournalPreserved':True,'selectedDate':True,'knownZero':True,'permissionRevocation':True,'savedStale':True,'backupExcludedNativeData':True,'manualMealAndGallery':True,'separateNativeBalance':True})
   c.close()

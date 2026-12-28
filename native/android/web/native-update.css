@@ -1,0 +1,51 @@
+/* Installed Android update surfaces; public PWA unchanged. */
+.native-updates-banner{margin:.35rem 0 .55rem;padding:.55rem .7rem;border:1px solid currentColor;border-radius:.7rem;background:var(--yellow,#f9ea68);color:#211936}
+.native-updates-line,.native-updates-actions{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.native-updates-line strong{font-size:.95rem;flex:1;min-width:0;overflow-wrap:anywhere}
+.native-updates-banner .btn,.native-updates-card .btn{min-height:44px;min-width:44px}
+.native-updates-note{margin:.35rem 0;line-height:1.35;font-size:.85rem;overflow-wrap:anywhere}
+.native-updates-card{margin:.5rem 0}
+.native-updates-card h2{margin-top:0}
+.native-updates-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:.35rem .7rem;margin:.5rem 0;font-size:.9rem}
+.native-updates-stats dt{opacity:.8}
+.native-updates-stats dd{margin:0;overflow-wrap:anywhere;text-align:right;font-weight:600}
+
+
+/* Android settings: related controls grouped in one compact dashboard.
+ * Scope to these pages; keep Home, History and the calorie sheet unchanged. */
+.page-settings{gap:7px;padding-inline:12px}
+.page-settings .screen-header{margin:0}
+.page-settings .screen-header h1{font-size:1.6rem;line-height:1.15}
+.native-settings-group{display:grid;gap:4px;min-width:0}
+.native-settings-group>h2{font-size:.84rem;letter-spacing:.01em;color:var(--secondary);font-weight:700;margin:0;padding-inline:3px}
+.native-settings-rows{display:grid;border:1px solid var(--control-border);border-radius:10px;background:var(--surface);overflow:hidden;min-width:0}
+.native-settings-rows .setting-row.card{background:transparent;border:0;border-radius:0;margin:0;padding:7px 10px;min-height:49px;width:100%;box-shadow:none}
+.native-settings-rows .setting-row+.setting-row{border-top:1px solid var(--separator)}
+.native-settings-rows .setting-row>span{gap:2px;min-width:0;overflow-wrap:anywhere}
+.native-settings-rows .setting-row strong{font-size:1rem;line-height:1.15}
+.native-settings-rows .setting-row small{font-size:.78rem;line-height:1.25;color:var(--secondary)}
+.native-settings-rows .setting-row .ui-icon{flex:0 0 auto}
+.native-settings-update-host{min-width:0}
+.native-updates-card.native-updates-compact{display:grid;gap:5px;padding:9px 10px;margin:0;min-width:0}
+.native-updates-compact h2{font-size:1rem;margin:0}
+.native-updates-compact .native-updates-stats{font-size:.8rem;gap:3px 8px;margin:0}
+.native-updates-compact .native-updates-note{font-size:.8rem;line-height:1.25;margin:0}
+.native-updates-compact .native-updates-actions{display:flex;gap:6px}
+.native-updates-compact .native-updates-actions>.btn{min-height:44px;font-size:.88rem;padding:6px 12px;flex:1}
+.native-settings-app-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;width:100%;padding:5px 9px;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;font-weight:600;cursor:pointer}
+.native-settings-app-link>.ui-icon{flex:0 0 auto;color:var(--primary)}
+.page-install{gap:8px;padding-inline:12px}
+.page-install .native-updates-card{display:grid;gap:7px;padding:12px;margin:0}
+.page-install .native-updates-card h2{margin:0}
+.native-update-details,.native-app-detail{min-width:0}
+.native-update-details{border-top:1px solid var(--separator)}
+.native-update-details summary,.native-app-detail>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;list-style:none}
+.native-update-details summary::-webkit-details-marker,.native-app-detail>summary::-webkit-details-marker{display:none}
+.native-update-details summary::after,.native-app-detail>summary::after{content:'›';font-size:1.25rem;transform:rotate(90deg);color:var(--primary)}
+.native-update-details[open] summary::after,.native-app-detail[open]>summary::after{transform:rotate(-90deg)}
+.native-app-detail{padding:3px 12px}
+.native-app-detail-body{display:grid;gap:7px;padding:8px 0 10px;border-top:1px solid var(--separator);font-size:.9rem;line-height:1.4}
+.native-app-detail-body p{margin:0;overflow-wrap:anywhere}
+.native-settings-detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+.native-settings-detail-actions>.btn{min-height:44px;flex:1}
+@media(max-width:350px){.page-settings{padding-inline:10px;gap:6px}.native-settings-rows .setting-row.card{padding:6px 8px}.native-updates-compact .native-updates-stats{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}}

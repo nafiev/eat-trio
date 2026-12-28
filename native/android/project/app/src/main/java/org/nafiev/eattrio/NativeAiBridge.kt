@@ -13,6 +13,9 @@ internal class NativeAiBridge(private val activity:MainActivity) {
     private data class Route(val consent:String?,val limit:Int,val voice:Boolean=false,val model:String?=null)
     private val routes=mapOf(
         "/api/capabilities" to Route(null,0),
+        "/api/v2/capabilities" to Route(null,0),
+        "/api/v2/analyze-text" to Route("text",13000),
+        "/api/v2/analyze-photo" to Route("photo",2120000),
         "/api/analyze-text" to Route("text",13000),
         "/api/analyze-photo" to Route("photo",2120000),
         "/api/transcribe" to Route("voice",1440044,true),

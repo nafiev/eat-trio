@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderNutritionReview,renderDailySecondary,mealWeightLabel,isInitialLabelAllowed,formatMealMetric} from './nutrition-ui.mjs';
+const view={grams:200,ingredients:[{name:'Rice',grams:100,source:'estimate',weightSource:'estimated'},{name:'<Vegetable>',grams:100,source:'estimate',weightSource:'user'}],totals:{kcal:150,protein:4,fiber:2,fat:1,carbs:30},partial:{fiber:true}};
+test('ingredient review has only weight edits, readonly five nutrients, and safe name rendering',()=>{
+ const html=renderNutritionReview({nutrition:{ingredients:[]},targetId:null,mode:'text'},view);
+ assert.match(html,/data-draft-field="nutrition.grams"/);
+ assert.match(html,/data-draft-field="nutrition.ingredient.0"/);
+ assert.match(html,/data-draft-field="nutrition.ingredient.1"/);
+ assert.match(html,/data-native-meal-total="fat">1 g/);
+ assert.match(html,/data-native-meal-total="fiber">≥ 2 g/);
+ assert.match(html,/&lt;Vegetable&gt;/);
+ assert.doesNotMatch(html,/data-draft-field="(?:total|base|portion)\.|data-native-initial-metric/);
+ const unknown=renderNutritionReview({nutrition:{ingredients:[]}}, {...view,grams:null,ingredients:[{...view.ingredients[0],grams:null},view.ingredients[1]]});
+ assert.match(unknown,/nutrition.grams[^>]+disabled data-native-permanent-disabled/);
+ assert.match(unknown,/Set individual ingredient weights/);
+});
+test('legacy unknown weight and one-time manual baseline are distinct; secondary labels preserve unknown',()=>{
+ const legacy={mode:'edit',targetId:'existing',base:{kcal:100,protein:null,fiber:0}};
+ const projection={grams:null,ingredients:[{name:'Whole meal',grams:null,source:'legacy',weightSource:'unknown'}],totals:{kcal:100,protein:null,fiber:0,fat:null,carbs:null},partial:{}};
+ const html=renderNutritionReview(legacy,projection);
+ assert.match(html,/Whole meal weight/);assert.match(html,/Weight unspecified/);
+ assert.match(html,/data-native-meal-total="kcal">100 kcal/);
+ assert.match(html,/data-native-meal-total="fat">Unknown/);
+ assert.doesNotMatch(html,/nutrition.ingredient|data-native-initial-metric/);
+ assert.equal(mealWeightLabel(projection),'Weight unspecified');
+ const fresh={mode:'text',targetId:null,base:{kcal:null,protein:null,fiber:null}};
+ assert.equal(isInitialLabelAllowed(fresh),true);
+ const manual=renderNutritionReview(fresh,projection);
+ assert.match(manual,/data-native-initial-metric="carbs"/);
+ assert.match(manual,/<details data-disclosure="native-initial-label">/);
+ assert.equal(isInitialLabelAllowed({...fresh,nutrition:{ingredients:[]}}),false);
+ assert.match(renderDailySecondary(projection),/data-native-daily-nutrient="fat">Unknown/);
+ assert.match(renderDailySecondary({...projection,totals:{fat:0,carbs:10},partial:{carbs:true}}),/data-native-daily-nutrient="carbs">≥ 10 g/);
+ assert.equal(formatMealMetric(0.00001,'fat'),'<0.01 g');
+});

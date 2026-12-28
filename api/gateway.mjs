@@ -1,3 +1,4 @@
+import {ingredientV2Enabled,INGREDIENT_MODEL} from './INGREDIENT_cloudflare.mjs';
 import {groqCapabilities,groqAlternative} from './groq-fallback.mjs';
 import {estimateModelIdentity} from './PHOTO_cloudflare.mjs';
 import {estimateDiagnostic} from './PHOTO_gemma.mjs';
@@ -84,15 +85,18 @@ function safeVoiceError(e){
  const code=e.status===400||e.status===413?'AI_REQUEST_INVALID':e.status===403?'AI_CONSENT':e.status===422?'AI_NO_SPEECH':e.status===429?'AI_PROVIDER_BUSY':'AI_PROVIDER_UNAVAILABLE';
  return fixedError(code,[400,403,413,422,429,502,503].includes(e.status)?e.status:503);
 }
-export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,requiredVoiceProvider=null,clock=()=>new Date()}={}){
+export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,ingredientsHandler=null,requiredVoiceProvider=null,clock=()=>new Date()}={}){
  return {async fetch(request,env){
   const url=new URL(request.url);
   if(!url.pathname.startsWith('/api/'))return env.ASSETS?.fetch?env.ASSETS.fetch(request):jsonResponse({error:'Not found.'},404);
   if(!allowedOrigin(url)||url.search)return jsonResponse({error:'Request not available.'},403);
   const selected=voiceProvider(env),effectiveVoice=requiredVoiceProvider&&selected!==requiredVoiceProvider?null:selected;
   if(url.pathname==='/api/capabilities'&&request.method==='GET')return jsonResponse({voiceConfigured:effectiveVoice!==null,voiceProvider:effectiveVoice,photoConfigured:photoConfigured(env),textConfigured:photoConfigured(env)&&typeof textHandler==='function',quota:await quotaSnapshot(env,clock),fallback:groqCapabilities(env),note:'Configured is not a guarantee of provider availability. Allowance is a read-only snapshot.'});
+  const v2Ready=ingredientV2Enabled(env)&&typeof ingredientsHandler==='function';
+  if(url.pathname==='/api/v2/capabilities'&&request.method==='GET')return jsonResponse({version:2,model:v2Ready?INGREDIENT_MODEL:null,textConfigured:v2Ready,photoConfigured:v2Ready,quota:await quotaSnapshot(env,clock)});
+  const v2Kind=({'/api/v2/analyze-text':'text','/api/v2/analyze-photo':'photo'})[url.pathname];
   const alternate=({'/api/fallback-transcribe':'voice','/api/fallback-analyze-text':'text','/api/fallback-analyze-photo':'photo'})[url.pathname];
-  const kind=alternate||(url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':url.pathname==='/api/analyze-text'?'text':null);
+  const kind=v2Kind||alternate||(url.pathname==='/api/transcribe'?'voice':url.pathname==='/api/analyze-photo'?'photo':url.pathname==='/api/analyze-text'?'text':null);
   if(!kind)return jsonResponse({error:'Not found.'},404);
   if(request.method!=='POST')return jsonResponse({error:'POST required.'},405);
   // A same-origin consent header prevents ordinary cross-site form submission.
@@ -100,6 +104,7 @@ export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,
   if(request.headers.get('Origin')!==url.origin||request.headers.get('X-EatTrio-Consent')!==(alternate?'groq-'+kind:kind))return fixedError('AI_CONSENT',403);
   try{
    const reserveQuota=quotaReserver(env,clock);
+   if(v2Kind&&!v2Ready)throw new VoiceError('Ingredient analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
    if(alternate)return jsonResponse(await groqAlternative(request,kind,{env,clock,fetchImpl,reserveQuota}));
    if(kind==='voice'){
     // The production service itself pins Whisper, so cached clients predating
@@ -109,21 +114,21 @@ export function makeGateway({fetchImpl=fetch,photoHandler=null,textHandler=null,
     return jsonResponse(await transcribeVoice(request,{env,reserveQuota,fetchImpl}));
    }
    if(kind==='text'){
-    if(!photoConfigured(env)||typeof textHandler!=='function')throw new VoiceError('Text analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
+    if(!photoConfigured(env)||!v2Kind&&typeof textHandler!=='function')throw new VoiceError('Text analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
     if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid text request.',400);
     const length=request.headers.get('Content-Length'),max=13000;
     if(length!==null&&(!/^\d+$/.test(length)||Number(length)>max))throw new VoiceError('Text request too large.',413);
     let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,max)));}catch(e){if(e instanceof VoiceError)throw e;throw new VoiceError('Invalid text request.',400);}
     if(body?.consent!==true)throw new VoiceError('Please confirm the text upload.',403);
-    return jsonResponse(await textHandler(body,{env,reserveQuota}));
+    return jsonResponse(v2Kind?await ingredientsHandler(body,{env,reserveQuota,kind}):await textHandler(body,{env,reserveQuota}));
    }
-   if(!photoConfigured(env)||typeof photoHandler!=='function')throw new VoiceError('Photo analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
+   if(!photoConfigured(env)||!v2Kind&&typeof photoHandler!=='function')throw new VoiceError('Photo analysis is not configured.',503,'AI_CONFIG_UNAVAILABLE');
    if((request.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!=='application/json')throw new VoiceError('Invalid photo request.',400);
    const contentLength=request.headers.get('Content-Length'),max=2120000;
    if(contentLength!==null&&(!/^\d+$/.test(contentLength)||Number(contentLength)>max))throw new VoiceError('Photo request too large.',413);
    let body;try{body=JSON.parse(new TextDecoder().decode(await readBounded(request.body,max)));}catch(e){if(e instanceof VoiceError)throw e;throw new VoiceError('Invalid photo request.',400);}
    if(body?.consent!==true)throw new VoiceError('Please confirm the photo upload.',403);
-   return jsonResponse(await photoHandler(body,{env,fetchImpl,reserveQuota}));
+   return jsonResponse(v2Kind?await ingredientsHandler(body,{env,reserveQuota,kind}):await photoHandler(body,{env,fetchImpl,reserveQuota}));
   }catch(e){
    // Never return provider diagnostic bodies, secrets, or raw errors.
    if(e instanceof VoiceError)return safeVoiceError(e);

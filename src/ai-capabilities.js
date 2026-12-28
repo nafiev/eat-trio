@@ -79,6 +79,17 @@ export async function requireConfigured(feature,fetcher=globalThis.fetch,signal,
  if(signal?.aborted)throw aiNetworkError(null,signal);
  return true;
 }
+// Explicit versioned ingredient contract; old /api/capabilities never qualifies it.
+export async function requireIngredientConfigured(feature,fetcher=globalThis.fetch,signal){
+ if(!['photo','text'].includes(feature))throw new AiRequestError('AI_CONFIG_UNAVAILABLE');
+ let r;try{r=await fetcher('/api/v2/capabilities',{method:'GET',cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});}catch(e){throw aiNetworkError(e,signal);}
+ if(!r.ok)throw new AiRequestError('AI_CONFIG_UNAVAILABLE');
+ let x;try{x=await boundedJson(r,4096);}catch(e){if(signal?.aborted)throw aiNetworkError(e,signal);throw new AiRequestError('AI_CONFIG_UNAVAILABLE');}
+ if(x?.version!==2||x.model!=='@cf/google/gemma-4-26b-a4b-it'||x[feature+'Configured']!==true)throw new AiRequestError('AI_CONFIG_UNAVAILABLE');
+ const error=quotaError(x?.quota?.[feature],feature);if(error)throw error;
+ if(signal?.aborted)throw aiNetworkError(null,signal);
+ return true;
+}
 export async function configured(...args){try{return await requireConfigured(...args)}catch{return false}}
 
 // Optional Settings action only: no reservation, no request content, and no
@@ -95,6 +106,28 @@ export async function readAiAvailability(fetcher=globalThis.fetch,signal){
   if(error&&!['AI_QUOTA_DAILY','AI_QUOTA_LIFETIME'].includes(error.code))return [kind,{state:'unavailable'}];
   return [kind,{state:q.state,dailyRemaining:q.dailyRemaining,lifetimeRemaining:q.lifetimeRemaining,resetAtUtc:q.resetAtUtc,...(kind==='voice'?{lifetimeSecondsRemaining:q.lifetimeSecondsRemaining}:{})}];
  }));
+}
+
+// Native Settings only: retain legacy voice status, replace text/photo with
+// exact v2 configuration and quota. A legacy aggregate route cannot show as
+// available ingredient analysis. Sequential GETs fit the native bridge.
+export async function readNativeAiAvailability(fetcher=globalThis.fetch,signal){
+ const legacy=await readAiAvailability(fetcher,signal);
+ const unavailable={voice:legacy.voice,text:{state:'unavailable'},photo:{state:'unavailable'}};
+ let x;
+ try{
+  const r=await fetcher('/api/v2/capabilities',{method:'GET',cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
+  if(!r.ok)return unavailable;x=await boundedJson(r,4096);
+ }catch{return unavailable;}
+ if(x?.version!==2)return unavailable;
+ const result={voice:legacy.voice};
+ for(const kind of ['text','photo']){
+  if(x[kind+'Configured']!==true){result[kind]={state:'not-configured'};continue;}
+  if(x.model!=='@cf/google/gemma-4-26b-a4b-it'){result[kind]={state:'unavailable'};continue;}
+  const q=x.quota?.[kind],error=quotaError(q,kind);
+  result[kind]=error&&!['AI_QUOTA_DAILY','AI_QUOTA_LIFETIME'].includes(error.code)?{state:'unavailable'}:{state:q.state,dailyRemaining:q.dailyRemaining,lifetimeRemaining:q.lifetimeRemaining,resetAtUtc:q.resetAtUtc};
+ }
+ return result;
 }
 
 // Fixed routes only. The gateway independently rechecks Free/ZDR and

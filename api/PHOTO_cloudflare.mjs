@@ -41,7 +41,7 @@ export function nutritionResponseFormat(){
  }}};
 }
 
-export function resultObject(response){
+export function resultObject(response,validate=validatePhotoOutput){
  let serialized;
  try{serialized=JSON.stringify(response);}catch{refuse('PHOTO_PROVIDER_SERIALIZATION',502);}
  if(typeof serialized!=='string')refuse('PHOTO_PROVIDER_SERIALIZATION',502);
@@ -64,7 +64,7 @@ export function resultObject(response){
  else refuse('PHOTO_PROVIDER_ENVELOPE_INVALID',502);
  if(raw===null||raw===undefined||typeof raw==='string'&&!raw.trim())refuse('PHOTO_PROVIDER_CONTENT',502);
  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{refuse('PHOTO_PROVIDER_JSON_INVALID',502);}}
- const result=validatePhotoOutput(raw);
+ const result=validate(raw);
  Object.defineProperty(result,MODEL_IDENTITY,{value:modelIdentity,enumerable:false});
  return result;
 }

@@ -2,6 +2,9 @@
 const ORIGIN='https://appassets.androidplatform.net';
 const routes=Object.freeze({
  '/api/capabilities':['GET',null,0],
+ '/api/v2/capabilities':['GET',null,0],
+ '/api/v2/analyze-text':['POST','text',13000],
+ '/api/v2/analyze-photo':['POST','photo',2120000],
  '/api/analyze-text':['POST','text',13000],
  '/api/analyze-photo':['POST','photo',2120000],
  '/api/transcribe':['POST','voice',1440044],

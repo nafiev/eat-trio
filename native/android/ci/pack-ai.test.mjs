@@ -4,16 +4,18 @@ import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 const dir=process.env.EATTRIO_NATIVE_PACKED;if(!dir)throw Error('Supply EATTRIO_NATIVE_PACKED');
 const mod=f=>import(pathToFileURL(path.join(dir,'src',f)));
-const {analyzeText,analyzePhoto}=await mod('photo-ai.js');
+const {analyzeText,analyzePhoto,analyzeTextIngredients,analyzePhotoIngredients}=await mod('photo-ai.js');
 const {renderCapture}=await mod('capture.js');
-const {makeDraft}=await mod('journal.js');
+const {makeDraft,emptyState,applyDraftPatch,commitDraft}=await mod('journal.js');
 const {todayKey}=await mod('domain.js');
 const estimate={name:'Synthetic meal',kcal:150,protein:10,fiber:3,portionLabel:'One serving',uncertainty:'Portion estimated'};
 const quota={state:'ready',dailyRemaining:3,lifetimeRemaining:10,resetAtUtc:'2027-01-01T00:00:00.000Z'};
 const caps={textConfigured:true,photoConfigured:true,voiceConfigured:true,voiceProvider:'cloudflare-whisper-v3-turbo',quota:{text:quota,photo:quota,voice:{...quota,lifetimeSecondsRemaining:300}}};
+const ingredientEstimate={name:'Synthetic meal',ingredients:[{name:'Rice',grams:100,per100g:{kcal:120,protein:3,fiber:null,fat:0,carbs:25}},{name:'Vegetable',grams:100,per100g:{kcal:30,protein:1,fiber:2,fat:1,carbs:5}}],uncertainty:'Estimated weights'};
+const capsV2={version:2,model:'@cf/google/gemma-4-26b-a4b-it',textConfigured:true,photoConfigured:true,quota:{text:quota,photo:quota}};
 const jpeg='/9j/wAALCAABAAEBAREA/9oACAEBAAA/AAH/2Q==';
 let calls=[],hooks=new Set(),ready=true;
-globalThis.window={location:{origin:'https://appassets.androidplatform.net'},EatTrioAi:{postMessage(raw){const x=JSON.parse(raw);calls.push(x);if(x.method==='cancel')return;const body=x.method==='GET'?(ready?caps:{...caps,textConfigured:false}):estimate;queueMicrotask(()=>hooks.forEach(f=>f({data:JSON.stringify({version:1,id:x.id,method:'response',status:200,body:JSON.stringify(body)})})))},addEventListener(_,f){hooks.add(f)},removeEventListener(_,f){hooks.delete(f)}}};
+globalThis.window={location:{origin:'https://appassets.androidplatform.net'},EatTrioAi:{postMessage(raw){const x=JSON.parse(raw);calls.push(x);if(x.method==='cancel')return;let body=x.path.startsWith('/api/v2/')?(x.method==='GET'?(ready?capsV2:{...capsV2,textConfigured:false}):ingredientEstimate):(x.method==='GET'?(ready?caps:{...caps,textConfigured:false}):estimate);queueMicrotask(()=>hooks.forEach(f=>f({data:JSON.stringify({version:1,id:x.id,method:'response',status:200,body:JSON.stringify(body)})})))},addEventListener(_,f){hooks.add(f)},removeEventListener(_,f){hooks.delete(f)}}};
 test('packaged app uses actual original client with native bridge, preserves explicit text/photo consent',async()=>{
  await assert.rejects(analyzeText({text:'Synthetic eggs',consent:false}));assert.equal(calls.length,0);
  assert.deepEqual(await analyzeText({text:'Synthetic eggs',consent:true}),estimate);
@@ -26,3 +28,20 @@ test('packaged app uses actual original client with native bridge, preserves exp
  assert.equal(hooks.size,0);
 });
 test('actual packaged capture renders AI controls, not just manual',()=>{const date=todayKey(),draft=makeDraft({id:'synthetic',date,time:'12:00',mode:'text',now:new Date().toISOString()}),ctx={state:{drafts:[draft],assets:[],meals:[]},date,view:'capture',activeDraftId:draft.id,consents:{},photoState:{}};const html=renderCapture(ctx);assert.match(html,/enable-analyze-text/);assert.match(html,/to-review/)});
+
+test('actual packed V2 estimator, persisted local weight edits and secondary nutrients',async()=>{
+ calls=[];const verified=await analyzeTextIngredients({text:'Synthetic meal',consent:true});
+ assert.deepEqual(verified,ingredientEstimate);assert.deepEqual(calls.map(x=>x.path),['/api/v2/capabilities','/api/v2/analyze-text']);
+ const {nutritionView,dayNutrition}=await mod('nutrition-v2.js');const {renderScreen}=await mod('screens.js');
+ const state=emptyState(),date=todayKey(),now=new Date().toISOString(),draft=makeDraft({id:'synthetic-v2',date,time:'12:00',mode:'text',now});state.drafts.push(draft);
+ applyDraftPatch(state,draft.id,draft.revision,{name:verified.name,'nutrition.estimate':verified},now);
+ assert.equal(nutritionView(draft).totals.kcal,150);assert.equal(nutritionView(draft).partial.fiber,true);
+ assert.throws(()=>applyDraftPatch(state,draft.id,draft.revision,{'base.kcal':999},now));
+ applyDraftPatch(state,draft.id,draft.revision,{'nutrition.ingredient.0':200},now);assert.equal(nutritionView(draft).totals.kcal,270);
+ applyDraftPatch(state,draft.id,draft.revision,{'nutrition.grams':600},now);const computed=nutritionView(draft);assert.equal(computed.grams,600);assert.equal(computed.totals.kcal,540);assert.equal(computed.totals.fat,2);assert.equal(computed.totals.carbs,110);
+ assert.deepEqual(draft.nutrition.ingredients.map(x=>x.per100g),verified.ingredients.map(x=>x.per100g));
+ const meal=commitDraft(state,draft.id,now,draft.revision);assert.equal(nutritionView(meal).totals.kcal,540);assert.equal(dayNutrition(state,date).totals.fat,2);
+ const ctx={view:'home',date,state,targets:{kcal:2000,protein:75,fiber:25}};assert.doesNotMatch(renderScreen(ctx),/native-secondary-intake/);
+ const details=renderScreen({...ctx,energyDetail:true});assert.match(details,/data-native-daily-nutrient="fat"/);assert.match(details,/data-native-daily-nutrient="carbs"/);
+ assert.deepEqual(calls.map(x=>x.path),['/api/v2/capabilities','/api/v2/analyze-text']);
+});

@@ -75,3 +75,77 @@
 .native-calorie-form :is(select,input){min-height:44px;width:100%;box-sizing:border-box}
 .native-calorie-form p{font-size:.83rem}
 .energy-dialog .native-health-summary,.energy-dialog .native-health-body{min-width:0}
+
+/* Native meal details: weight-only edits; nutrition is locally calculated. */
+.native-nutrition-review,.native-weight-section,.native-ingredients,.native-initial-label{display:grid;gap:8px;min-width:0}
+.native-nutrition-review h3,.native-nutrition-review p,.native-secondary-intake h3,.native-secondary-intake p{margin:0}
+.native-weight-control{display:flex;align-items:center;gap:7px;min-width:0;font-weight:700}
+.native-weight-control input{box-sizing:border-box;min-width:0;width:min(11rem,85%);min-height:48px;font-size:1.12rem;text-align:right;padding:5px 7px}
+.native-weight-section>.muted:empty{display:none}
+.native-nutrition-review p,.native-nutrition-review small,.native-secondary-intake p{font-size:.82rem;line-height:1.4}
+.native-ingredient-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,42%);align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--separator)}
+.native-ingredient-row .native-weight-control input{width:100%}
+.native-ingredient-name{display:grid;gap:3px;overflow-wrap:anywhere}
+.native-ingredient-name small{color:var(--secondary)}
+.native-meal-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.native-meal-metric{display:grid;gap:3px;min-width:0;background:var(--soft);border-radius:9px;padding:8px;overflow-wrap:anywhere}
+.native-meal-metric:nth-child(1){grid-column:1/-1}
+.native-meal-metric strong{font-weight:800;font-variant-numeric:tabular-nums;font-size:1rem}
+.native-meal-metric small{color:var(--secondary)}
+.native-initial-label{border:1px solid var(--separator);padding:10px;border-radius:10px}
+.native-label-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.native-initial-label label{display:grid;gap:4px;font-size:.85rem;min-width:0}
+.native-initial-label input{width:100%;min-height:44px;box-sizing:border-box;min-width:0}
+.native-meal-weight{font-size:.72rem;color:var(--secondary);overflow-wrap:anywhere}
+.native-secondary-intake{display:grid;gap:6px;padding:10px;border:1px solid var(--separator);border-radius:10px;min-width:0}
+.native-secondary-intake>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.native-secondary-intake>div>span{display:grid;gap:4px;overflow-wrap:anywhere}
+.native-initial-label details summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.native-initial-label details[open] .native-label-metrics{margin-top:8px}
+
+/* One compact selected-day calorie workflow; legacy History stays unchanged. */
+.native-calorie-sheet .energy-sheet{gap:7px;padding:9px 12px calc(10px + var(--safe-bottom));}
+.native-calorie-sheet .energy-sheet::before{display:none}
+.native-calorie-sheet .energy-sheet-heading{align-items:center;padding-block:1px}
+.native-calorie-sheet .energy-sheet-heading time{font-size:.73rem}
+.native-calorie-sheet .energy-sheet-heading h2{font-size:1.26rem;line-height:1.1;margin-top:2px}
+.native-sheet-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:6px;padding:11px;border-radius:13px;background:var(--soft);min-width:0}
+.native-sheet-remaining,.native-sheet-counts>div{display:grid;gap:2px;min-width:0}
+.native-sheet-remaining>span,.native-sheet-counts span{font-size:.76rem;font-weight:700;color:var(--deep)}
+.native-sheet-remaining>strong{font-size:clamp(1.5rem,6.8vw,2rem);line-height:1.12;color:var(--deep);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.native-sheet-hero strong small{font-size:.7rem;font-weight:600;letter-spacing:0}
+.native-sheet-counts{display:grid;gap:6px;border-left:1px solid var(--separator);padding-left:9px;min-width:0}
+.native-sheet-counts>div{grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:4px}
+.native-sheet-counts strong{text-align:right;font-size:1.02rem;line-height:1.1;overflow-wrap:anywhere}
+.native-sheet-hero>p{grid-column:1/-1;margin:0;font-size:.76rem;line-height:1.2}
+.budget-info.native-sheet-budget{display:grid;gap:6px;padding:7px 9px;margin:0;border:1px solid var(--separator);border-radius:11px;min-width:0;background:var(--surface)}
+.native-sheet-equation{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;min-width:0}
+.native-sheet-equation>strong{font-size:.86rem}
+.native-sheet-equation>small,.native-sheet-equation>p{font-size:.74rem;color:var(--secondary)}
+.native-sheet-equation>p{width:100%;margin:0;line-height:1.2;overflow-wrap:anywhere}
+.native-sheet-active{display:grid;gap:4px;min-width:0}
+.native-sheet-active>span{font-size:.84rem;overflow-wrap:anywhere}
+.native-sheet-actions{display:flex;gap:5px;flex-wrap:wrap}
+.native-sheet-actions .btn{min-height:44px;flex:1 1 112px;padding:5px 8px;font-size:.83rem;white-space:normal}
+.native-calorie-sheet .native-sheet-disclosure{border:1px solid var(--separator);border-radius:10px;min-width:0;background:var(--surface)}
+.native-calorie-sheet .native-sheet-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:5px 27px 5px 9px;position:relative;list-style:none;cursor:pointer;line-height:1.2;font-size:.86rem}
+.native-calorie-sheet .native-sheet-disclosure>summary::-webkit-details-marker{display:none}
+.native-calorie-sheet .native-sheet-disclosure>summary::after{content:'›';position:absolute;right:9px;top:50%;transform:translateY(-50%) rotate(90deg);font-size:1.2rem;color:var(--deep);font-weight:700}
+.native-calorie-sheet .native-sheet-disclosure[open]>summary::after{transform:translateY(-50%) rotate(-90deg)}
+.native-calorie-sheet .native-sheet-disclosure>summary strong{min-width:0;overflow-wrap:anywhere}
+.native-calorie-sheet .native-sheet-disclosure>summary small{font-size:.73rem;color:var(--secondary);text-align:right;overflow-wrap:anywhere}
+.native-sheet-disclosure-body{display:grid;gap:7px;padding:8px;border-top:1px solid var(--separator);min-width:0}
+.native-sheet-disclosure-body p{margin:0;font-size:.8rem;line-height:1.35}
+.native-calorie-sheet .native-calorie-form{padding:0;border:0;gap:6px}
+.native-calorie-sheet .native-calorie-form label{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:6px;font-size:.83rem}
+.native-calorie-sheet .native-calorie-form :is(select,input){min-width:0}
+.native-calorie-sheet .native-calorie-form button{min-height:44px}
+.native-health-compact.native-health-panel{border:1px solid var(--separator);border-radius:10px;background:var(--surface);box-shadow:none;padding:0}
+.native-health-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 7px}
+.native-health-inline-label{display:grid;gap:2px;min-width:0}
+.native-health-inline-label>strong{font-size:.85rem}
+.native-health-inline .native-health-status{font-size:.75rem;color:var(--secondary);text-align:left;max-width:none}
+.native-health-inline>.btn{min-width:80px;min-height:44px;padding:5px 8px;font-size:.8rem}
+.native-health-compact .native-health-summary{display:flex;border-top:1px solid var(--separator);min-height:44px;padding-block:4px;padding-inline:8px 25px}
+.native-health-compact .native-health-summary strong{font-size:.8rem}
+.native-health-compact .native-health-summary::after{right:9px}
