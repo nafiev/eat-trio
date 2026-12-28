@@ -1,5 +1,5 @@
 """Synthetic packaged Android UX QA: no physical Android hardware or providers."""
-import argparse, json, mimetypes, re, base64
+import argparse, json, mimetypes, re, base64, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 p=argparse.ArgumentParser()
@@ -30,6 +30,14 @@ window.__qa.updateCalls=[];window.EatTrioUpdater={postMessage(v){window.__qa.upd
 window.EatTrioVoice=bridge(q=>{window.__qa.voice.push(q);return {version:1,id:q.id,method:q.method,status:window.__qa.micDenied?'denied':'ready'}});
 window.EatTrioBackup=bridge(q=>{window.__qa.backup=JSON.parse(q.text);return {version:1,id:q.id,method:'saveBackup',status:'saved'}});
 """
+def wait_audio(audio, predicate, description, timeout=10):
+ # Playwright wait_for_function uses dynamic eval in a CSP-restricted page.
+ # Locator.evaluate passes a function directly via the browser protocol.
+ end=time.monotonic()+timeout
+ while time.monotonic()<end:
+  if audio.evaluate(predicate):return
+  time.sleep(.1)
+ raise AssertionError(description)
 reports=[]
 png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQe0AAAAASUVORK5CYII=')
 with sync_playwright() as pw:
@@ -94,9 +102,9 @@ with sync_playwright() as pw:
   page.wait_for_timeout(1000) # let the actual browser MediaRecorder receive synthetic samples
   page.get_by_role('button',name='Stop recording').click()
   audio=page.locator('audio');expect(audio).to_be_visible()
-  page.wait_for_function("document.querySelector('audio')?.readyState>=1")
+  wait_audio(audio, "a=>a.readyState>=1", "Recorded audio not ready")
   audio.evaluate('a=>a.play()')
-  page.wait_for_function("document.querySelector('audio')?.currentTime>0")
+  wait_audio(audio, "a=>a.currentTime>0", "Recorded audio did not play")
   audio.evaluate('a=>a.pause()')
   expect(note).to_have_value('Synthetic typed meal')
   assert not page.locator('[data-action=voice-send],[data-action=enable-voice-send],[data-voice-transcript]').count()
