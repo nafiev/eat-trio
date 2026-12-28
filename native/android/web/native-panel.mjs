@@ -119,7 +119,7 @@ export async function mountNativePanel(win=window,doc=document){
  let selected=null, generation=0, status=null, saved=null, summary=null, busy=false,note='',currentPermission=false,readValidated=false;
  const optKey='eattrio.native.active.optin.v1';
  let auto=false;try{auto=win.localStorage.getItem(optKey)==='yes';}catch{}
- let activeFailure='unavailable', lastEvent='';
+ let activeFailure='unavailable', lastEvent='', panelExpanded=false,provenanceExpanded=false;
  function publish(){
   if(!selected)return;
   const detail=activeFeed({date:selected,zoneId:status?.zoneId,status,record:saved?.record,validated:readValidated&&currentPermission,enabled:auto, failure:activeFailure});
@@ -150,36 +150,44 @@ export async function mountNativePanel(win=window,doc=document){
  function paint(){
   const target=selectedScreen()?.anchor;if(!target||!selected||dateOnHome()!==selected)return;
   let p=app.querySelector('#native-health-panel');if(!p){p=el('section',null,'card native-health-panel');p.id='native-health-panel';p.setAttribute('aria-label','Health Connect selected-day energy');target.after(p);}
-  const detailsOpen=p.querySelector('details')?.open===true,focused=p.contains(doc.activeElement)?doc.activeElement?.dataset?.nativeAction:null;
+  const oldPanel=p.querySelector('.native-health-disclosure'),oldProvenance=p.querySelector('.native-provenance');
+  if(oldPanel)panelExpanded=oldPanel.open;if(oldProvenance)provenanceExpanded=oldProvenance.open;
+  const focused=p.contains(doc.activeElement)?doc.activeElement?.dataset?.nativeAction:null,summaryFocused=oldPanel?.firstElementChild===doc.activeElement;
   p.replaceChildren();p.setAttribute('aria-busy',String(busy));
-  p.append(el('h2','Health Connect','eyebrow'));
-  p.append(el('p',humanDate(selected)+(status?.zoneId?' · '+status.zoneId:''),'native-muted'));
+  const disclosure=el('details',null,'native-health-disclosure'),heading=el('summary',null,'native-health-summary');
+  disclosure.open=panelExpanded;disclosure.addEventListener('toggle',()=>{if(disclosure.isConnected)panelExpanded=disclosure.open;});
+  const active=activeFeed({date:selected,zoneId:status?.zoneId,status,record:saved?.record,validated:readValidated&&currentPermission,enabled:auto,failure:activeFailure});
+  const concise=busy?'Checking…':active.status==='ready'?metric(active.kcal)+' active':!auto?'Auto off':active.status==='stale'?'Reading stale':active.status==='permission-denied'?'Permission needed':active.status==='no-data'?'No data':active.status==='error'?'Read failed':active.status==='unavailable'?'Unavailable':'Not checked';
+  heading.append(el('strong','Health Connect'),el('span',concise,'native-health-status'));
+  disclosure.append(heading);const body=el('div',null,'native-health-body');disclosure.append(body);p.append(disclosure);
+  if(summaryFocused)heading.focus({preventScroll:true});
+  body.append(el('p',humanDate(selected)+(status?.zoneId?' · '+status.zoneId:''),'native-muted'));
   const record=saved?.record, snap=record?.snapshot;
   const choice=saved?.useNative===true,verified=effective(),available=chooseEffective({manual:summary?.expenditure,snapshot:snap,useNative:true,date:selected,zoneId:status?.zoneId,permissionCurrent:readValidated&&currentPermission&&status?.status==='available'&&status.grantedTotal,snapshotStale:record?.stale===true,now:new Date().toISOString()}).source==='health-connect';
   const value=computePreview({summary,effective:verified,date:selected,today:todayKey()});
   if(snap){
     const grid=el('div',null,'native-energy-grid');
     for(const [label,v] of [['Total energy',snap.totalKcal],['Active energy',snap.activeKcal]]){const cell=el('div');cell.append(el('span',label,'native-muted'),el('strong',metric(v)));grid.append(cell);}
-    p.append(grid);
+    body.append(grid);
   if(choice&&verified.source==='health-connect'){
-   if(value!==null)p.append(el('p','Health Connect comparison'+(verified.record.coverage==='so-far'?' so far':'')+': '+fmtSigned(value)+' kcal','native-preview'));
-   else p.append(el('p','Health Connect total selected. Comparable complete calorie intake is unavailable.','native-muted'));
-  }else if(choice)p.append(el('p','Health Connect comparison unavailable; manual diary unchanged.','native-muted'));
+   if(value!==null)body.append(el('p','Health Connect comparison'+(verified.record.coverage==='so-far'?' so far':'')+': '+fmtSigned(value)+' kcal','native-preview'));
+   else body.append(el('p','Health Connect total selected. Comparable complete calorie intake is unavailable.','native-muted'));
+  }else if(choice)body.append(el('p','Health Connect comparison unavailable; manual diary unchanged.','native-muted'));
 
     const read=new Date(snap.readAt).toLocaleString('en-GB',{timeZone:snap.zoneId,hour12:false});
     const expired=!snap.wholeDay&&(Date.now()-Date.parse(snap.readAt)>15*60000||dateOnHome()!==todayKey());
-    p.append(el('p','Read '+read+' · '+(snap.wholeDay?'Whole-day window':'So far')+' · '+(snap.coverageProof?'Contiguous total intervals verified':'Total coverage unverified')+(expired||record.stale||!readValidated||!currentPermission||snap.totalKcal!==null&&!status?.grantedTotal||snap.activeKcal!==null&&!status?.grantedActive?' · Saved result; current access unverified':''),'native-muted'));
-    if(snap.totalKcal!==null){const details=el('details',null,'native-provenance');details.open=detailsOpen;details.append(el('summary','Source and coverage'),el('p','Contributing aggregate sources: '+snap.totalOriginCount+' · Total includes active and basal. Do not add active again.','native-muted'));p.append(details);}
-    if(record.latestStatus!=='ready')p.append(el('p',statuses[record.latestStatus]||'Latest refresh failed.','native-muted'));
+    body.append(el('p','Read '+read+' · '+(snap.wholeDay?'Whole-day window':'So far')+' · '+(snap.coverageProof?'Contiguous total intervals verified':'Total coverage unverified')+(expired||record.stale||!readValidated||!currentPermission||snap.totalKcal!==null&&!status?.grantedTotal||snap.activeKcal!==null&&!status?.grantedActive?' · Saved result; current access unverified':''),'native-muted'));
+    if(snap.totalKcal!==null){const details=el('details',null,'native-provenance');details.open=provenanceExpanded;details.addEventListener('toggle',()=>{if(details.isConnected)provenanceExpanded=details.open;});details.append(el('summary','Source and coverage'),el('p','Contributing aggregate sources: '+snap.totalOriginCount+' · Total includes active and basal. Do not add active again.','native-muted'));body.append(details);}
+    if(record.latestStatus!=='ready')body.append(el('p',statuses[record.latestStatus]||'Latest refresh failed.','native-muted'));
   }
-  const msg=el('p',note||(status?.status==='update-required'?'Update Health Connect to continue.':status?.status==='unavailable'?'Health Connect is unavailable on this device.':status?.status==='error'?'Health Connect status unavailable.':status&&!status.grantedTotal&&!status.grantedActive?'No energy access granted.':snap?'':'Read the selected day to see available energy.'),'native-muted');msg.setAttribute('role','status');p.append(msg);
-  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>schedule('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>schedule('readSelectedDay'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));p.append(controls);
+  const msg=el('p',note||(status?.status==='update-required'?'Update Health Connect to continue.':status?.status==='unavailable'?'Health Connect is unavailable on this device.':status?.status==='error'?'Health Connect status unavailable.':status&&!status.grantedTotal&&!status.grantedActive?'No energy access granted.':snap?'':'Read the selected day to see available energy.'),'native-muted');msg.setAttribute('role','status');body.append(msg);
+  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>schedule('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>schedule('readSelectedDay'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));body.append(controls);
   if(saved&&db){
-   const selector=el('div',null,'native-actions');const a=action('Use manual',()=>setChoice(false),busy||!choice);a.setAttribute('aria-pressed',String(!choice));const b=action('Compare with Health Connect total',()=>setChoice(true),busy||choice||!available);b.setAttribute('aria-pressed',String(choice));selector.append(a,b);p.append(selector);
+   const selector=el('div',null,'native-actions');const a=action('Use manual',()=>setChoice(false),busy||!choice);a.setAttribute('aria-pressed',String(!choice));const b=action('Compare with Health Connect total',()=>setChoice(true),busy||choice||!available);b.setAttribute('aria-pressed',String(choice));selector.append(a,b);body.append(selector);
   }
   const autoControls=el('div',null,'native-actions');
-  autoControls.append(action(auto?'Disable automatic active energy':'Enable automatic active energy',toggleAuto,false,!auto));p.append(autoControls);
-  p.append(el('p',auto?'Observed active energy (as of last read; may be partial) can feed the estimated budget after a fresh check. Manual active overrides take precedence. Measured total and rolling measured balance remain separate.':'Automatic active import is off. Enable only if you want selected-date Health Connect readings on foreground and date changes.', 'native-muted'));
+  autoControls.append(action(auto?'Disable automatic active energy':'Enable automatic active energy',toggleAuto,false,!auto));body.append(autoControls);
+  body.append(el('p',auto?'Observed active energy (as of last read; may be partial) can feed the estimated budget after a fresh check. Manual active overrides take precedence. Measured total and rolling measured balance remain separate.':'Automatic active import is off. Enable only if you want selected-date Health Connect readings on foreground and date changes.', 'native-muted'));
   if(focused){[...p.querySelectorAll('button[data-native-action]')].find(b=>b.dataset.nativeAction===focused&&!b.disabled)?.focus({preventScroll:true});}
  }
  async function loadSaved(gen,date){

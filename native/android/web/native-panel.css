@@ -13,5 +13,51 @@
 .native-provenance summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:#532987}
 .native-provenance p{padding-top:4px}
 
-/* Offline native pilot exposes only implemented capture actions. */
-.action-dock-inner{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Native wrapper owns system insets: keep CSS safe-area support for the
+   WebView viewport, not a second guessed status/navigation bar height. */
+.page-home{gap:7px;padding-top:calc(8px + var(--safe-top));padding-inline:12px;padding-bottom:calc(var(--main-nav-height,63px) + var(--action-dock-height,58px) + 16px)}
+.page-home .brand-lockup{width:clamp(128px,36vw,155px)}
+.page-home .intake-targets{padding:7px;border-radius:12px}
+.page-home .vessel-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.page-home .vessel-copy{min-block-size:7rem;gap:3px;padding:7px 5px}
+.page-home .vessel-label{font-size:.78rem}
+.page-home .vessel-value{font-size:clamp(1.35rem,6.45vw,1.7rem)}
+.page-home .vessel-target{font-size:.76rem}
+.page-home .vessel-percent{font-size:1.16rem}
+.page-home .home-repeat .quick-card{min-height:80px;padding:8px}
+.page-home .rolling-card{min-height:74px;padding:8px}
+.page-home .home-rolling-heading{gap:0}
+.page-home .home-empty-intake{margin:3px 0;font-size:.83rem}
+
+.native-budget.budget-info{margin:0;padding:0;background:var(--surface);border:1px solid var(--control-border);border-radius:10px;display:block}
+.native-budget>summary,.native-health-summary{position:relative;display:grid;gap:2px;padding:8px 29px 8px 10px;min-height:44px;align-content:center;list-style:none;cursor:pointer;font-size:.86rem;line-height:1.3}
+.native-budget>summary::-webkit-details-marker,.native-health-summary::-webkit-details-marker{display:none}
+.native-budget>summary::after,.native-health-summary::after{content:'›';position:absolute;right:12px;top:50%;transform:translateY(-50%) rotate(90deg);font-size:1.25rem;color:var(--deep);font-weight:700}
+.native-budget[open]>summary::after,.native-health-disclosure[open]>.native-health-summary::after{transform:translateY(-50%) rotate(-90deg)}
+.native-budget>summary small{color:var(--secondary);font-size:.78rem}
+.native-budget-body{display:grid;gap:6px;border-top:1px solid var(--separator);padding:9px 10px}
+.native-budget-body>.btn{justify-self:start}
+.native-budget-body .btn{font-size:.86rem}
+.native-health-panel{display:block;padding:0}
+.native-health-summary{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.native-health-summary strong{font-size:.92rem;letter-spacing:-.02em}
+.native-health-status{font-size:.78rem;color:var(--secondary);text-align:right;overflow-wrap:anywhere;max-width:10rem}
+.native-health-body{display:grid;gap:8px;padding:9px 10px;border-top:1px solid var(--separator)}
+.native-health-panel .native-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.native-health-panel .native-actions button{min-height:44px;font-size:.88rem;padding:7px 5px;overflow-wrap:normal;word-break:normal}
+.native-health-panel .native-actions:has(button[data-native-action="Compare with Health Connect total"]){grid-template-columns:1fr}
+.native-health-panel .native-actions:has(button:only-child){grid-template-columns:1fr}
+.native-health-panel .native-actions button[data-native-action="Compare with Health Connect total"]{white-space:normal}
+.native-health-panel .native-muted{font-size:.83rem}
+
+.page-home>.action-dock{padding:4px 12px 5px}
+.action-dock-inner{grid-template-columns:repeat(3,minmax(44px,1fr)) minmax(44px,1.12fr);gap:4px}
+.action-dock .btn{min-height:52px;font-size:.78rem;padding:4px 2px;gap:3px}
+.action-dock .ui-icon{width:1.25rem;height:1.25rem}
+:is(.page-home,.page-history,.page-settings)>.bottom-nav{padding:3px 12px calc(4px + var(--safe-bottom))}
+.bottom-nav .nav-tab{min-height:48px;font-size:.83rem}
+.native-local-voice{display:grid;gap:8px;padding:10px}
+.native-local-voice audio{width:100%;max-width:100%;min-width:0}
+.native-local-voice .voice-controls{display:flex;gap:6px;flex-wrap:wrap}
+.native-local-voice .voice-controls button{flex:1 1 120px;min-height:44px}

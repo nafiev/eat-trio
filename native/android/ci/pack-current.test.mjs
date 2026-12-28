@@ -14,7 +14,7 @@ test('exact approved current release packages native assets including imported C
   const p=spawnSync(process.execPath,[path.join(here,'pack-web.mjs'),dist,out],{encoding:'utf8'});
   assert.equal(p.status,0,p.stderr);
   const inv=JSON.parse(p.stdout),names=inv.files.map(x=>x.path);
-  for(const name of ['src/interaction.css','src/pwa-update.css','native-panel.mjs','native-panel.css','native-backup.mjs','energy-policy.mjs'])assert.ok(names.includes(name),'Missing '+name);
+  for(const name of ['src/interaction.css','src/pwa-update.css','native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs','energy-policy.mjs'])assert.ok(names.includes(name),'Missing '+name);
   assert.ok(!names.includes('sw.js'));
   const api=await import(pathToFileURL(path.join(out,'src/pwa.js')));
   for(const fn of ['registerPWA','installStatus','requestInstall','syncUpdateUi','checkForUpdate','requestAppUpdate','requestPersistentStorage'])assert.equal(typeof api[fn],'function',fn);
@@ -22,5 +22,6 @@ test('exact approved current release packages native assets including imported C
   assert.match(await readFile(path.join(out,'src/app.js'),'utf8'),/saveNativeBackup\(exportBackupBundle\(/);
   assert.match(await readFile(path.join(out,'src/screens.js'),'utf8'),/Health Connect/);
   assert.match(await readFile(path.join(out,'index.html'),'utf8'),/connect-src 'none'/);
+  assert.match(await readFile(path.join(out,'index.html'),'utf8'),/media-src 'self' blob: data:/);
  } finally{await rm(out,{recursive:true,force:true})}
 });

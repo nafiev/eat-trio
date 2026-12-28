@@ -1,15 +1,26 @@
 package org.nafiev.eattrio
 
 import android.app.AlertDialog
+import android.Manifest
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
-import android.os.Build
-import android.view.WindowInsets
+import android.os.SystemClock
+import android.widget.FrameLayout
+import android.view.WindowManager
 import android.webkit.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.webkit.JavaScriptReplyProxy
@@ -21,16 +32,55 @@ import org.eattrio.preflight.BridgeRequest
 import org.eattrio.preflight.HealthConnectDayReader
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var updater: PrivateAndroidUpdater
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var healthBusy = false
     private var consent: Pair<BridgeRequest.Request, JavaScriptReplyProxy>? = null
     private var files: ValueCallback<Array<Uri>>? = null
+    private var cameraFile: File? = null
+    private var cameraUri: Uri? = null
+    private val deliveredCameraFiles = mutableSetOf<File>()
+    private var voiceArmUntil = 0L
+    private var audioRequest: PermissionRequest? = null
+    private val audioRequester = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = audioRequest
+        audioRequest = null
+        if (pending != null) {
+            if (granted && trustedIndex() && !isFinishing && !isDestroyed &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                pending.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else pending.deny()
+        }
+    }
+    private val cameraChooser = registerForActivityResult(object : ActivityResultContracts.TakePicture() {
+        override fun createIntent(context: Context, input: Uri): Intent =
+            super.createIntent(context, input).apply {
+                clipData = ClipData.newRawUri("EatTrio camera", input)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+    }) { success ->
+        val cb = files
+        val uri = cameraUri
+        val file = cameraFile
+        files = null; cameraUri = null; cameraFile = null
+        if (uri != null) revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val valid = success && cb != null && uri != null && file != null &&
+            file.isFile && file.length() in 1L..MAX_CAMERA_BYTES && trustedIndex()
+        if (valid) {
+            val delivered = requireNotNull(file)
+            deliveredCameraFiles.add(delivered)
+            web.postDelayed({ delivered.delete(); deliveredCameraFiles.remove(delivered) }, CAMERA_CACHE_AGE)
+            cb?.onReceiveValue(arrayOf(uri!!))
+        }
+        else { file?.delete(); cb?.onReceiveValue(null) }
+    }
     private data class Backup(val id: String, val bytes: ByteArray, val reply: JavaScriptReplyProxy)
     private var backup: Backup? = null
     private val permissionRequester = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
@@ -46,7 +96,7 @@ class MainActivity : ComponentActivity() {
         files = null
         val uri = result.data?.data
         val accepted = if(result.resultCode == RESULT_OK && result.data?.clipData == null &&
-            uri?.scheme == "content") arrayOf(uri) else null
+            uri?.scheme == "content" && trustedIndex()) arrayOf(uri) else null
         cb?.onReceiveValue(accepted)
     }
     private val backupChooser = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -67,11 +117,16 @@ class MainActivity : ComponentActivity() {
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        updater = PrivateAndroidUpdater(this, BuildConfig.UPDATE_CLIENT_ID, BuildConfig.UPDATE_REPO, BuildConfig.UPDATE_OWNER_ID)
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        // Remove only stale, prior-process camera outputs from the private cache subdirectory.
+        File(cacheDir, "eattrio-camera").listFiles()?.filter { it.isFile && it.name.startsWith("capture-") && it.name.endsWith(".jpg") && System.currentTimeMillis()-it.lastModified()>CAMERA_CACHE_AGE }?.forEach { it.delete() }
         web = WebView(this)
         WebView.setWebContentsDebuggingEnabled(false)
         web.settings.apply {
             javaScriptEnabled = true
+            // INTERNET for the isolated native updater must never enable WebView network loads.
+            blockNetworkLoads = true
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = false
@@ -118,14 +173,34 @@ class MainActivity : ComponentActivity() {
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                val active = view.url?.let(Uri::parse)
-                if(files != null || backup != null || active == null || !isLocal(active) || active.path != "/assets/index.html" ||
+                if(files != null || backup != null || audioRequest != null || !trustedIndex() ||
                     params.mode != FileChooserParams.MODE_OPEN) {callback.onReceiveValue(null);return true}
                 val accept = params.acceptTypes.flatMap { it.split(',') }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
                 val mime = when {
                     accept.isNotEmpty() && accept.all { it.startsWith("image/") || it in setOf(".png",".jpg",".jpeg",".webp",".heic") } -> "image/*"
                     accept.isNotEmpty() && accept.all { it == "application/json" || it == ".json" } -> "application/json"
                     else -> {callback.onReceiveValue(null);return true}
+                }
+                if (mime == "image/*" && params.isCaptureEnabled) {
+                    // Launch the system camera only in response to the actual file input user gesture.
+                    try {
+                        val dir = File(cacheDir, "eattrio-camera")
+                        check(dir.isDirectory || dir.mkdirs())
+                        val cutoff = System.currentTimeMillis() - CAMERA_CACHE_AGE
+                        dir.listFiles()?.filter { it.isFile && it.name.startsWith("capture-") && it.name.endsWith(".jpg") }
+                            ?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+                        check((dir.listFiles()?.size ?: 0) < MAX_CAMERA_FILES)
+                        val file = File.createTempFile("capture-", ".jpg", dir)
+                        cameraFile = file
+                        val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".camera", file)
+                        cameraUri = uri; files = callback
+                        cameraChooser.launch(uri)
+                    } catch (_: Exception) {
+                        cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                        cameraFile?.delete(); cameraFile = null; cameraUri = null; files = null
+                        callback.onReceiveValue(null)
+                    }
+                    return true
                 }
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -137,7 +212,26 @@ class MainActivity : ComponentActivity() {
                 try {fileChooser.launch(intent)} catch (_:Exception) {files=null;callback.onReceiveValue(null)}
                 return true
             }
-            override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val armed = voiceArmUntil
+                voiceArmUntil = 0L
+                if (audioRequest != null || files != null || backup != null || healthBusy ||
+                    !VoicePermissionPolicy.allowed(request.origin.toString(), trustedIndex(), request.resources, armed, SystemClock.elapsedRealtime())) {
+                    request.deny()
+                    return
+                }
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    audioRequest = request
+                    try { audioRequester.launch(Manifest.permission.RECORD_AUDIO) }
+                    catch (_: Exception) { audioRequest = null; request.deny() }
+                }
+            }
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (audioRequest === request) audioRequest = null
+                voiceArmUntil = 0L
+            }
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "EatTrioNative", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
@@ -146,6 +240,20 @@ class MainActivity : ComponentActivity() {
                     catch (_: Exception) { return@addWebMessageListener }
                 handleHealth(req, reply)
             }
+            WebViewCompat.addWebMessageListener(web, "EatTrioVoice", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
+                val raw = message.data ?: return@addWebMessageListener
+                if (!mainFrame || origin.toString() != BridgeRequest.LOCAL_ORIGIN || !trustedIndex() || raw.length > 1024) return@addWebMessageListener
+                val obj = try { JSONObject(raw) } catch (_: Exception) { return@addWebMessageListener }
+                val id = obj.opt("id") as? String ?: return@addWebMessageListener
+                if (!Regex("[A-Za-z0-9_-]{1,80}").matches(id) || (obj.opt("version") as? Number)?.toDouble() != 1.0 ||
+                    obj.opt("method") != "arm" || obj.keys().asSequence().toSet() != setOf("version","id","method")) return@addWebMessageListener
+                val available = audioRequest == null && files == null && backup == null && !healthBusy && !isFinishing && !isDestroyed
+                voiceArmUntil = if (available) SystemClock.elapsedRealtime() + 10000L else 0L
+                safeReply(reply, JSONObject().put("version",1).put("id",id).put("method","arm").put("status",if(available) "ready" else "error"))
+            }
+            WebViewCompat.addWebMessageListener(web, "EatTrioUpdater", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, _ ->
+                if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN && trustedIndex() && message.data == "open" && files == null && backup == null && audioRequest == null && !healthBusy) updater.menu()
+            }
             WebViewCompat.addWebMessageListener(web, "EatTrioBackup", setOf(BridgeRequest.LOCAL_ORIGIN)) { _, message, origin, mainFrame, reply ->
                 if (mainFrame && origin.toString() == BridgeRequest.LOCAL_ORIGIN) {
                     val raw = message.data ?: return@addWebMessageListener
@@ -153,24 +261,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // targetSdk36 enforces edge-to-edge on recent Android; keep controls away from system bars.
-        web.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val system = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                view.setPadding(system.left, system.top, system.right, system.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                view.setPadding(insets.systemWindowInsetLeft,insets.systemWindowInsetTop,insets.systemWindowInsetRight,insets.systemWindowInsetBottom)
-            }
-            insets
+        // Pad the containing root, not the WebView: Chromium then receives a real unobscured viewport.
+        // API 29 and earlier use compat IME insets with adjustResize; API 30+ uses the same max union.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(248, 246, 239))
+            addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
-        setContentView(web)
-        web.requestApplyInsets()
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        setContentView(root)
+        WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
+        WindowCompat.getInsetsController(window, root).isAppearanceLightNavigationBars = true
+        ViewCompat.requestApplyInsets(root)
         web.loadUrl(LOCAL_INDEX)
     }
     private fun isLocal(uri: Uri): Boolean =
         uri.scheme == "https" && uri.host == "appassets.androidplatform.net" &&
             uri.port in listOf(-1,443) && uri.userInfo == null
+    private fun trustedIndex(): Boolean = if (!::web.isInitialized) false else
+        web.url?.let(Uri::parse)?.let { isLocal(it) && it.path == "/assets/index.html" && it.query == null } == true
     private fun denied() = WebResourceResponse("text/plain","UTF-8",403,"Forbidden",
         mapOf("Cache-Control" to "no-store"), ByteArrayInputStream("Not available".toByteArray()))
     private fun safeReply(proxy: JavaScriptReplyProxy, value: JSONObject) {
@@ -253,7 +368,7 @@ class MainActivity : ComponentActivity() {
         val id=obj.opt("id") as? String ?: return
         if(!Regex("[A-Za-z0-9_-]{1,80}").matches(id) || obj.opt("method")!="saveBackup" ||
             (obj.opt("version") as? Number)?.toDouble()!=1.0 || obj.keys().asSequence().toSet()!=setOf("version","id","method","text")) return
-        if(backup!=null || files!=null) {safeReply(reply,backupResponse(id,"error"));return}
+        if(backup!=null || files!=null || audioRequest!=null) {safeReply(reply,backupResponse(id,"error"));return}
         val text=obj.opt("text") as? String ?: return
         val bytes=text.toByteArray(Charsets.UTF_8)
         if(bytes.size !in 2..MAX_BACKUP) {safeReply(reply,backupResponse(id,"error"));return}
@@ -262,8 +377,27 @@ class MainActivity : ComponentActivity() {
         try {backupChooser.launch("EatTrio-backup-"+LocalDate.now()+".json")}
         catch (_:Exception) {bytes.fill(0);backup=null;safeReply(reply,backupResponse(id,"error"))}
     }
+    override fun onResume() {
+        super.onResume()
+        if (::updater.isInitialized) updater.foreground()
+    }
+    override fun onPause() {
+        if (::updater.isInitialized) updater.background()
+        super.onPause()
+    }
+    override fun onStop() {
+        voiceArmUntil = 0L
+        audioRequest?.deny(); audioRequest = null
+        super.onStop()
+    }
     override fun onDestroy() {
+        if (::updater.isInitialized) updater.destroy()
+        voiceArmUntil = 0L
+        audioRequest?.deny(); audioRequest = null
         files?.onReceiveValue(null);files=null
+        cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        cameraFile?.delete(); cameraFile = null; cameraUri = null
+        deliveredCameraFiles.forEach { it.delete() }; deliveredCameraFiles.clear()
         backup?.bytes?.fill(0);backup=null
         consent=null
         scope.cancel()
@@ -273,6 +407,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val LOCAL_INDEX="https://appassets.androidplatform.net/assets/index.html"
         const val MAX_BACKUP=10*1024*1024
-        const val CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'none'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
+        const val MAX_CAMERA_BYTES=12L*1024*1024
+        const val CAMERA_CACHE_AGE=10*60*1000L
+        const val MAX_CAMERA_FILES=8
+        const val CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self'; connect-src 'none'; worker-src 'none'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'"
     }
 }

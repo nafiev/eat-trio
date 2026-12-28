@@ -48,15 +48,20 @@ with sync_playwright() as pw:
   panel=page.locator('#native-health-panel')
   expect(page.locator('.page-home')).to_be_visible()
   expect(panel).to_be_visible()
+  def open_health():
+   details=panel.locator('.native-health-disclosure')
+   if not details.evaluate('d=>d.open'):details.locator(':scope > summary').click()
+  open_health()
   expect(page.get_by_role('button',name='Refresh',exact=True)).to_be_enabled()
   # No background/automatic health read.
   assert not any(x['method']=='readSelectedDay' for x in page.evaluate('window.__qa.requests'))
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('Health Connect read complete.')
   expect(panel).to_contain_text('2,000 kcal');expect(panel).to_contain_text('441 kcal')
-  page.locator('#native-health-panel details summary').click()
+  page.locator('#native-health-panel .native-provenance summary').click()
   expect(panel).to_contain_text('Do not add active again.')
-  page.locator('#native-health-panel details summary').click()
+  page.locator('#native-health-panel .native-provenance summary').click()
   expect(page.get_by_role('button',name='Compare with Health Connect total')).to_be_enabled()
   page.get_by_role('button',name='Compare with Health Connect total').click()
   expect(panel).to_contain_text('Comparable complete calorie intake is unavailable.')
@@ -67,7 +72,7 @@ with sync_playwright() as pw:
   page.locator('#expenditure-form input[name=kcal]').fill('2345')
   page.locator('#expenditure-form button[type=submit]').click()
   expect(page.locator('.page-home')).to_be_visible()
-  expect(panel).to_contain_text('Imported readings stay local')
+  expect(panel).to_contain_text('Health Connect')
   state=page.evaluate("async()=>{const {openStore}=await import('/assets/src/store.js'),s=await openStore();try{return await s.read()}finally{s.close()}}")
   assert state['expenditures'][0]['kcal']==2345 and state['expenditures'][0]['source']=='manual'
   # Real manual meal creation through the native-specific capture UI; no AI controls.
@@ -83,8 +88,8 @@ with sync_playwright() as pw:
   expect(page.locator('.energy-summary')).to_contain_text('−1,845')
   expect(page.locator('.energy-summary')).to_contain_text('Manual balance')
   expect(panel).to_contain_text('Health Connect comparison so far: −1,500 kcal')
-  assert page.locator('[data-dock-action="voice"]').count()==0
-  assert page.locator('[data-dock-action="camera"]').count()==0
+  expect(page.locator('[data-dock-action="voice"]')).to_be_visible()
+  expect(page.locator('[data-dock-action="camera"]')).to_be_visible()
   page.screenshot(path=str(out/f'home-{width}.png'))
   # Gallery still uses browser chooser semantics; Android chooser/hardware not claimed.
   import base64
@@ -102,6 +107,7 @@ with sync_playwright() as pw:
   page.reload(wait_until='domcontentloaded');expect(panel).to_contain_text('Saved result; current access unverified')
   expect(panel).to_contain_text('2,000 kcal')
   page.evaluate("window.__qa.scenario='error'")
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('Health Connect could not be read')
   expect(panel).to_contain_text('2,000 kcal')
@@ -109,25 +115,32 @@ with sync_playwright() as pw:
   # History and selected day. Active-only never treated as total.
   page.locator('.bottom-nav [data-view="history"]').click()
   expect(page.locator('.page-history')).to_be_visible();expect(panel).to_be_visible()
-  page.locator('.calendar-day').filter(has_text=re.compile(r'^24$')).click()
-  expect(panel).to_contain_text('24-12-2026')
+  from datetime import date, timedelta
+  previous=(date.fromisoformat(page.evaluate("new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())"))-timedelta(days=1))
+  if page.locator('.calendar-day[data-date="'+previous.isoformat()+'"]').count()==0:page.get_by_role('button',name='Previous month').click()
+  page.locator('.calendar-day[data-date="'+previous.isoformat()+'"]').click()
+  expect(panel).to_contain_text(previous.strftime('%d-%m-%Y'))
   page.evaluate("window.__qa.scenario='active'")
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('441 kcal');expect(panel).to_contain_text('Health Connect read complete.')
   expect(panel).to_contain_text('Unavailable')
   expect(page.get_by_role('button',name='Compare with Health Connect total')).to_be_disabled()
   # Actual known zero distinct from no-data/unavailable. Whole-day synthetic fixture.
   page.evaluate("window.__qa.scenario='zero'")
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('0 kcal')
   expect(page.get_by_role('button',name='Compare with Health Connect total')).to_be_enabled()
   page.evaluate("window.__qa.scenario='gap'")
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('Total coverage unverified')
   expect(page.get_by_role('button',name='Compare with Health Connect total')).to_be_disabled()
   # Revoke upstream; status rechecked on explicit refresh. No extra reads.
   before=len([q for q in page.evaluate('window.__qa.requests') if q['method']=='readSelectedDay'])
   page.evaluate("window.__qa.granted=false")
+  open_health()
   page.get_by_role('button',name='Refresh',exact=True).click()
   expect(panel).to_contain_text('Energy access unavailable.')
   after=len([q for q in page.evaluate('window.__qa.requests') if q['method']=='readSelectedDay'])
@@ -145,7 +158,7 @@ with sync_playwright() as pw:
   assert len(backup['data']['meals'])==2 and len(backup['data']['assets'])==1
   assert not re.search('Health Connect|2000.123|441.1947',json.dumps(backup))
   page.get_by_role('button',name='Go back').click()
-  page.get_by_role('button',name='Android package Bundled offline shell').click()
+  page.get_by_role('button',name='Android package Private APK updates').click()
   expect(page.locator('.install-card')).to_contain_text('Bundled offline app shell')
   assert not errors and not unexpected and not missing,(errors,unexpected,missing)
   reports.append({'width':width,'status':'PASS','nativeBridge':'synthetic','noNetwork':True,'manualJournalPreserved':True,'selectedDate':True,'knownZero':True,'permissionRevocation':True,'savedStale':True,'backupExcludedNativeData':True,'manualMealAndGallery':True,'separateNativeBalance':True})
