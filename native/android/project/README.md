@@ -1,6 +1,6 @@
 # EatTrio Android native pilot (Phase 2; not deployed)
 
-Separate package org.nafiev.eattrio, minSdk28/target+compile36, versionCode 4 / 0.2.3-pilot. Pinned AGP8.13.2, Gradle8.13, Kotlin2.3.20, stable Health Connect1.1.0/WebKit1.18.0. Build only with already licensed SDK36/platform-tools/build-tools36.0.0 and JDK17+; no new licence acceptance implied.
+Separate package org.nafiev.eattrio, minSdk28/target+compile36, versionCode 5 / 0.2.4-pilot. Pinned AGP8.13.2, Gradle8.13, Kotlin2.3.20, stable Health Connect1.1.0/WebKit1.18.0. Build only with already licensed SDK36/platform-tools/build-tools36.0.0 and JDK17+; no new licence acceptance implied.
 
 Gradle official distribution SHA256 for 8.13-bin:
 20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78
@@ -16,3 +16,5 @@ WebView: immutable bundled assets origin only. Native bridge `EatTrioNative.post
 
 
 For the native-only compact UX, local camera/microphone and scoped private APK updater, see [ANDROID-PRIVATE-UPDATES-UX.md](../../../docs/ANDROID-PRIVATE-UPDATES-UX.md). Public shared web source is unchanged. Device QA remains required.
+
+0.2.4-pilot restores consented AI capture through the existing bounded gateway, Android Photo Picker and native MediaRecorder; Android Back follows the in-app action. See `docs/ANDROID-INPUTS-CANDIDATE.md` and the separate calorie management specification. Public PWA deployment is unchanged.

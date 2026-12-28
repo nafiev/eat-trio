@@ -11,7 +11,7 @@ test('native preview distinct, only explicit effective total and comparable inta
 test('native panel chooses selected date and anchor on current home, history and expenditure screens only',async()=>{
  const {selectedNativeDay}=await import('./native-panel.mjs');
  assert.equal(typeof selectedNativeDay,'function');
- for(const [view,anchor] of [['home','.energy-summary'],['history','.history-expenditure'],['expenditure','.form-card']]){
+ for(const [view,anchor] of [['home','.target-kcal'],['history','.history-expenditure'],['expenditure','.form-card']]){
   const mockDate={getAttribute:k=>k==='datetime'?'2026-12-24':null};
   const target={tag:'anchor'};
   const page={querySelector(q){return q==='.masthead-date[datetime]'?mockDate:q===anchor?target:null;}};

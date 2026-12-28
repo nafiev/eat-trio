@@ -17,8 +17,11 @@ test('packaged Android renders four capture actions, collapsed energy controls, 
   const date='2026-12-28',state={meals:[],drafts:[],assets:[],expenditures:[],favorites:[],dayCompleteness:[]};
   const home=renderScreen({view:'home',date,state,targets:{kcal:2000,protein:75,fiber:25}});
   assert.deepEqual([...home.matchAll(/data-dock-action="([^"]+)"/g)].map(m=>m[1]),['text','voice','gallery','camera']);
-  assert.match(home,/<details class="budget-info native-budget" data-disclosure="native-budget">/);
-  assert.match(home,/<summary[^>]*>[^]*Active: [^]*Unknown/);
+  assert.doesNotMatch(home,/class="(?:budget-info|energy-summary|native-health-panel)/);
+  assert.match(home,/native-calorie-mode">Remaining/);
+  assert.match(home,/data-detail-trigger="calories"/);
+  const sheet=renderScreen({view:'home',date,state,targets:{kcal:2000,protein:75,fiber:25},energyDetail:true});
+  assert.match(sheet,/native-calorie-form/);assert.match(sheet,/Active: [^]*Unknown/);assert.match(sheet,/native-health-anchor/);assert.match(sheet,/Recorded energy balance/);
  const install=renderScreen({view:'install',date,state,targets:{kcal:2000,protein:75,fiber:25}});assert.match(install,/data-action="native-update-open"/);
   const d={id:'synthetic',mode:'voice',date,name:'',note:'typed local note'};
   const voice=renderCapture({view:'capture',date,state:{...state,drafts:[d]},activeDraftId:d.id,voiceState:{status:'recorded',supported:true,duration:1,audioUrl:'blob:demo'}});

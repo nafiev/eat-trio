@@ -70,7 +70,7 @@ const humanDate=date=>date.split('-').reverse().join('-');
 const metric=x=>x===null||x===undefined?'Unavailable':new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(x)+' kcal';
 const statuses={'no-data':'No visible energy data. Permissions or data availability may be the cause.','permission-denied':'Energy permission is not available.','history-restricted':'This date is outside the permitted history.','no-window':'No elapsed time for this day.','unavailable':'Health Connect is unavailable.','error':'Health Connect could not be read.'};
 export function selectedNativeDay(app){
- for(const [view,selector] of [['home','.energy-summary'],['history','.history-expenditure'],['expenditure','.form-card']]){
+ for(const [view,selector] of [['home','.target-kcal'],['history','.history-expenditure'],['expenditure','.form-card']]){
   const page=app?.querySelector('.page-'+view);
   if(!page)continue;
   const date=page.querySelector('.masthead-date[datetime]')?.getAttribute('datetime');
@@ -148,14 +148,14 @@ export async function mountNativePanel(win=window,doc=document){
   return chooseEffective({manual:summary?.expenditure,snapshot:saved?.record?.snapshot,useNative:saved?.useNative===true,date:selected,zoneId:status?.zoneId,permissionCurrent:readValidated&&currentPermission&&status?.status==='available'&&status.grantedTotal,snapshotStale:saved?.record?.stale===true,now:new Date().toISOString()});
  }
  function paint(){
-  const target=selectedScreen()?.anchor;if(!target||!selected||dateOnHome()!==selected)return;
+  const screen=selectedScreen(),target=screen?.view==='home'?app.querySelector('.native-health-anchor'):screen?.anchor;if(!target||!selected||dateOnHome()!==selected)return;
   let p=app.querySelector('#native-health-panel');if(!p){p=el('section',null,'card native-health-panel');p.id='native-health-panel';p.setAttribute('aria-label','Health Connect selected-day energy');target.after(p);}
   const oldPanel=p.querySelector('.native-health-disclosure'),oldProvenance=p.querySelector('.native-provenance');
   if(oldPanel)panelExpanded=oldPanel.open;if(oldProvenance)provenanceExpanded=oldProvenance.open;
   const focused=p.contains(doc.activeElement)?doc.activeElement?.dataset?.nativeAction:null,summaryFocused=oldPanel?.firstElementChild===doc.activeElement;
   p.replaceChildren();p.setAttribute('aria-busy',String(busy));
   const disclosure=el('details',null,'native-health-disclosure'),heading=el('summary',null,'native-health-summary');
-  disclosure.open=panelExpanded;disclosure.addEventListener('toggle',()=>{if(disclosure.isConnected)panelExpanded=disclosure.open;});
+  disclosure.open=screen.view==='home'||panelExpanded;disclosure.addEventListener('toggle',()=>{if(disclosure.isConnected)panelExpanded=disclosure.open;});
   const active=activeFeed({date:selected,zoneId:status?.zoneId,status,record:saved?.record,validated:readValidated&&currentPermission,enabled:auto,failure:activeFailure});
   const concise=busy?'Checking…':active.status==='ready'?metric(active.kcal)+' active':!auto?'Auto off':active.status==='stale'?'Reading stale':active.status==='permission-denied'?'Permission needed':active.status==='no-data'?'No data':active.status==='error'?'Read failed':active.status==='unavailable'?'Unavailable':'Not checked';
   heading.append(el('strong','Health Connect'),el('span',concise,'native-health-status'));
@@ -181,7 +181,7 @@ export async function mountNativePanel(win=window,doc=document){
     if(record.latestStatus!=='ready')body.append(el('p',statuses[record.latestStatus]||'Latest refresh failed.','native-muted'));
   }
   const msg=el('p',note||(status?.status==='update-required'?'Update Health Connect to continue.':status?.status==='unavailable'?'Health Connect is unavailable on this device.':status?.status==='error'?'Health Connect status unavailable.':status&&!status.grantedTotal&&!status.grantedActive?'No energy access granted.':snap?'':'Read the selected day to see available energy.'),'native-muted');msg.setAttribute('role','status');body.append(msg);
-  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>schedule('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>schedule('readSelectedDay'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));body.append(controls);
+  const controls=el('div',null,'native-actions');controls.append(action('Permissions',()=>schedule('requestConsent'),busy||status?.status==='unavailable'||status?.status==='update-required',status?.status==='available'&&!status.grantedTotal&&!status.grantedActive),action('Refresh',()=>{if(screen.view==='home'&&!auto){if(persistOpt(true))schedule('requestConsent');else paint();}else schedule('readSelectedDay');},busy||status?.status==='unavailable'||status?.status==='update-required',status?.grantedTotal===true||status?.grantedActive===true));body.append(controls);
   if(saved&&db){
    const selector=el('div',null,'native-actions');const a=action('Use manual',()=>setChoice(false),busy||!choice);a.setAttribute('aria-pressed',String(!choice));const b=action('Compare with Health Connect total',()=>setChoice(true),busy||choice||!available);b.setAttribute('aria-pressed',String(choice));selector.append(a,b);body.append(selector);
   }

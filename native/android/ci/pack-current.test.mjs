@@ -14,7 +14,7 @@ test('exact approved current release packages native assets including imported C
   const p=spawnSync(process.execPath,[path.join(here,'pack-web.mjs'),dist,out],{encoding:'utf8'});
   assert.equal(p.status,0,p.stderr);
   const inv=JSON.parse(p.stdout),names=inv.files.map(x=>x.path);
-  for(const name of ['src/interaction.css','src/pwa-update.css','native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs','native-ai.mjs','energy-policy.mjs'])assert.ok(names.includes(name),'Missing '+name);
+  for(const name of ['src/interaction.css','src/pwa-update.css','native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs','native-ai.mjs','src/native-calories.mjs','energy-policy.mjs'])assert.ok(names.includes(name),'Missing '+name);
   assert.ok(!names.includes('sw.js'));
   const api=await import(pathToFileURL(path.join(out,'src/pwa.js')));
   for(const fn of ['registerPWA','installStatus','requestInstall','syncUpdateUi','checkForUpdate','requestAppUpdate','requestPersistentStorage'])assert.equal(typeof api[fn],'function',fn);

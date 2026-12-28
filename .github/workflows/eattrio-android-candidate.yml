@@ -6,6 +6,7 @@ on:
     branches:
       - candidate/android-health-connect-integration-20261227
       - candidate/android-inputs-hold-20261228
+      - candidate/android-calorie-release-20261228
     paths:
       - 'native/android/**'
       - 'native/contract/**'

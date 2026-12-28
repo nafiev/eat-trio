@@ -75,16 +75,13 @@ with sync_playwright() as pw:
    r.fulfill(status=200,content_type=mime.get(file.suffix,'text/plain'),body=file.read_bytes())
   c.route('**/*',route)
   page.goto(origin+'/assets/index.html',wait_until='domcontentloaded')
-  home=page.locator('.page-home');budget=home.locator('.native-budget');hc=home.locator('.native-health-disclosure')
-  expect(home).to_be_visible();expect(hc).to_be_visible()
-  assert not budget.evaluate('d=>d.open') and not hc.evaluate('d=>d.open')
-  expect(budget.locator('summary')).to_contain_text('Active: Unknown')
-  expect(budget.get_by_role('button',name='Set profile')).to_be_hidden()
-  expect(home.get_by_role('button',name='Refresh')).to_be_hidden()
+  home=page.locator('.page-home');budget=home.locator('.energy-dialog .budget-info');hc=home.locator('.energy-dialog .native-health-disclosure')
+  expect(home).to_be_visible();assert home.locator('.energy-summary,.budget-info,#native-health-panel').count()==0
+  expect(home.locator('.target-kcal')).to_contain_text('Remaining')
   assert not any(q['method']=='readSelectedDay' for q in page.evaluate('window.__qa.requests'))
   assert page.evaluate('window.__qa.voice.length')==0
   page.evaluate('document.fonts.ready')
-  metrics=page.evaluate("""()=>{const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width}};return {viewport:{w:innerWidth,h:innerHeight},nav:box('.bottom-nav'),dock:box('.action-dock'),hc:box('.native-health-disclosure'),vessels:[...document.querySelectorAll('.target-vessel')].map(x=>x.getBoundingClientRect().width),overflow:document.documentElement.scrollWidth>innerWidth}}""")
+  metrics=page.evaluate("""()=>{const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height,width:r.width}};return {viewport:{w:innerWidth,h:innerHeight},nav:box('.bottom-nav'),dock:box('.action-dock'),hc:box('.intake-targets'),vessels:[...document.querySelectorAll('.target-vessel')].map(x=>x.getBoundingClientRect().width),overflow:document.documentElement.scrollWidth>innerWidth}}""")
   assert not metrics['overflow'],metrics
   assert abs(metrics['dock']['bottom']-metrics['nav']['top'])<=2,metrics
   assert metrics['nav']['bottom']<=height+1 and metrics['hc']['bottom']<=metrics['dock']['top']+1,metrics
@@ -94,11 +91,12 @@ with sync_playwright() as pw:
   assert dock.evaluate_all("bs=>bs.every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44})")
   assert dock.evaluate_all("bs=>new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size===1")
   page.screenshot(path=str(out/f'compact-home-{width}.png'))
-  budget.locator('summary').click();expect(budget.get_by_role('button',name='Edit active')).to_be_visible()
-  budget.locator('summary').click()
-  hc.locator(':scope > summary').click();expect(home.get_by_role('button',name='Refresh')).to_be_visible()
+  home.locator('.target-kcal').click();expect(budget.get_by_role('button',name='Edit active')).to_be_visible()
+  expect(hc).to_be_visible();expect(home.get_by_role('button',name='Refresh')).to_be_visible()
+  expect(home.locator('#native-calorie-form')).to_be_visible()
   page.screenshot(path=str(out/f'expanded-health-{width}.png'))
-  hc.locator(':scope > summary').click()
+  home.get_by_role('button',name='Close energy details').click()
+  assert home.locator('.energy-dialog,#native-health-panel').count()==0
   page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
   assert page.locator('.rolling-detail').evaluate("e=>e.getBoundingClientRect().bottom<=document.querySelector('.action-dock').getBoundingClientRect().top+2")
   page.evaluate('window.scrollTo(0,0)')
@@ -149,6 +147,20 @@ with sync_playwright() as pw:
   page.locator('[data-action=analyze-photo]').click();save_estimate()
   assert post_paths()==['/api/analyze-text','/api/transcribe','/api/analyze-text','/api/analyze-photo','/api/analyze-photo']
   assert len(stored()['meals'])==4 and len(stored()['drafts'])==0
+  # With four known synthetic 150-kcal meals and fixed 2,000 fallback,
+  # actual displayed Remaining is 1,400; toggling display does not change progress.
+  kcal=home.locator('.target-kcal .vessel-copy-base')
+  expect(kcal.locator('.native-calorie-mode')).to_have_text('Remaining')
+  expect(kcal.locator('.vessel-value')).to_contain_text('1,400')
+  expect(kcal.locator('.vessel-target')).to_contain_text('600 / 2,000')
+  home.locator('.target-kcal').click();pref=page.locator('#native-calorie-form')
+  pref.locator('[name=display]').select_option('eaten');pref.locator('[name=mode]').select_option('deficit');pref.locator('[name=magnitude]').fill('300')
+  pref.get_by_role('button',name='Save calorie preferences').click()
+  expect(kcal.locator('.native-calorie-mode')).to_have_text('Eaten');expect(kcal.locator('.vessel-value')).to_contain_text('600')
+  expect(kcal.locator('.vessel-target')).to_contain_text('600 / 2,000')
+  expect(pref).to_contain_text('Adjustment paused')
+  pref.locator('[name=display]').select_option('remaining');pref.locator('[name=mode]').select_option('none');pref.locator('[name=magnitude]').fill('0');pref.get_by_role('button',name='Save calorie preferences').click()
+  system_back();expect(page.locator('.energy-dialog')).to_have_count(0)
   # App-side system Back event: close details, keep unsaved draft, and return from settings.
   home.locator('.target-kcal').click();expect(page.locator('.energy-dialog')).to_be_visible();system_back();expect(page.locator('.energy-dialog')).to_have_count(0);expect(home).to_be_visible()
   home.locator('[data-dock-action=text]').click();page.locator('[data-draft-field=note]').fill('Synthetic unconfirmed draft');system_back();expect(home).to_be_visible()

@@ -18,6 +18,7 @@ if((await fs.readdir(out)).length)throw Error('Output must be empty, not an exis
 for(const entry of ['index.html','style.css','manifest.webmanifest','src','fonts','icons'])await fs.cp(path.join(dist,entry),path.join(out,entry),{recursive:true,errorOnExist:true,force:false,dereference:false});
 for(const entry of ['native-panel.mjs','native-panel.css','native-backup.mjs','native-voice.mjs','native-ai.mjs']) await fs.copyFile(path.join(android,'web',entry),path.join(out,entry));
 await fs.copyFile(path.join(repo,'native/contract/energy-policy.mjs'),path.join(out,'energy-policy.mjs'));
+await fs.copyFile(path.join(android,'web','native-calories.mjs'),path.join(out,'src/native-calories.mjs'));
 function once(text,before,after){if(text.split(before).length!==2)throw Error('Unexpected approved shell structure');return text.replace(before,after);}
 const indexFile=path.join(out,'index.html');
 let index=await fs.readFile(indexFile,'utf8');
@@ -49,16 +50,42 @@ for(const [a,b] of [
  ['Browser storage is not guaranteed permanent. Keep a private backup.','Android app storage is not guaranteed permanent. Keep a private backup.'],
  ['Includes diary, targets, local energy profile, saved manual active values and supported draft assets. Keep it private.','Includes diary, targets, local energy profile, saved manual active values and supported draft assets; excludes Health Connect readings. Keep it private.'],
 ])screens=once(screens,a,b);
-// Home gives an at-a-glance budget/source line; the existing controls stay
-// behind a native disclosure. The calorie tile opens the unchanged detail sheet.
-screens=once(screens,'function budgetInfo(b,date){','function budgetInfo(b,date,compact=false){');
-screens=once(screens,'return `<section class="budget-info" aria-label="Daily estimated calorie budget">','const body=`');
-screens=once(screens,'${mode}</section>`;','${mode}`;\n const shortLabel=b.estimated?"Estimated budget · not total expenditure":b.target===null?"No calorie target":b.reason==="no-profile"?"Fixed target · no profile":"Fixed target · active unknown";\n return compact?`<details class="budget-info native-budget" data-disclosure="native-budget"><summary><span>Active: <strong>${esc(amount)}</strong> · ${esc(activeLabel)}</span><small>${esc(shortLabel)}</small></summary><div class="native-budget-body">${body}</div></details>`:`<section class="budget-info" aria-label="Daily estimated calorie budget">${body}</section>`;');
-screens=once(screens,'${budgetInfo(b,date)}','${budgetInfo(b,date,true)}');
+// All Home energy management is in the calorie vessel's existing detail dialog.
+screens="import {readPreferences,adjustedBudget,caloriePresentation} from './native-calories.mjs';\n"+screens;
+screens=once(screens,'return {...estimatedBudget({state:ctx.state,adaptive:ctx.adaptiveEnergy,targets:ctx.targets,date:ctx.date,nativeActive:ctx.nativeActive,today:todayKey()}),nativeCapable:ctx.nativeCapable===true};','return {...adjustedBudget(estimatedBudget({state:ctx.state,adaptive:ctx.adaptiveEnergy,targets:ctx.targets,date:ctx.date,nativeActive:ctx.nativeActive,today:todayKey()}),readPreferences()),nativeCapable:ctx.nativeCapable===true};');
+screens=once(screens,'const contents=`<span class="vessel-label">','let contents=`<span class="vessel-label">');
+screens=once(screens,' return `<${tag}${actionable?',` if(actionable){
+ const presentation=caloriePresentation(actual,p.target,partial,budget?.display);
+ const shown=presentation.value===null?'—':presentation.prefix+vesselQuantity(presentation.value);
+ contents=\`<span class="vessel-label">Calories <span class="vessel-chevron" aria-hidden="true">›</span></span><span class="native-calorie-mode">\${esc(presentation.label)}</span><strong class="vessel-value">\${esc(shown)} <small>kcal</small></strong><span class="vessel-target">Eaten \${esc(actual===null?'—':(partial?'≥ ':'')+vesselQuantity(actual))} / \${esc(p.target===null?'—':vesselQuantity(p.target))}</span><span class="vessel-status">\${percent?'<span class="vessel-percent">'+esc(percent)+'</span>':esc(status)}\${partial?'<small>Partial intake</small>':''}</span>\`;
+ }
+ return \`<\${tag}\${actionable?`);
+screens=once(screens,'const readable=[label,actualText','let readable=[label,actualText');
+screens=once(screens,' const shown=presentation.value===null?',' readable+=\`, \${presentation.label} \${presentation.value===null?"unknown":presentation.prefix+vesselQuantity(presentation.value)+" kcal"}, open calorie management\`;\n const shown=presentation.value===null?');
+screens=once(screens,'\n     ${budgetInfo(b,date)}\n    ${energySummary(s,date,b)}','');
 // Native source comparisons never silently replace a manual diary value.
 const energyLabel=screens.includes('class="energy-summary-label">Energy balance')?'class="energy-summary-label">Energy balance':'<span>Energy balance</span>';
 screens=once(screens,energyLabel,energyLabel.replace('Energy balance','Manual balance'));
-screens=once(screens,'id="energy-dialog-title">Energy balance','id="energy-dialog-title">Manual balance');
+screens=once(screens,'id="energy-dialog-title">Energy balance','id="energy-dialog-title">Calories');
+screens=once(screens,' <section class="energy-sheet-total">',` <section class="native-calorie-controls" aria-label="Calorie target">
+ <h3>Daily calorie target</h3>
+ <p><strong>\${esc(budget?.target===null?'Unavailable':vesselQuantity(budget.target)+' kcal')}</strong> · \${budget.estimated?'Estimated BMR + active ± adjustment':'Fixed target'}</p>
+ <p class="muted">Estimated budget is not measured total daily energy expenditure. Current profile and adjustment apply to this selected day.</p>
+ \${budgetInfo(budget,date)}
+ \${budget.bmr!==null?button("Edit profile","nav",{view:"budget-profile"},"btn-soft"):""}
+ <div class="native-health-anchor"></div>
+ <form id="native-calorie-form" class="native-calorie-form">
+ <label>Card display<select name="display"><option value="remaining" \${budget.display==='remaining'?'selected':''}>Remaining</option><option value="eaten" \${budget.display==='eaten'?'selected':''}>Eaten</option></select></label>
+ <label>Target adjustment<select name="mode"><option value="none" \${budget.adjustment===0?'selected':''}>None</option><option value="deficit" \${budget.adjustment<0?'selected':''}>Deficit (subtract)</option><option value="surplus" \${budget.adjustment>0?'selected':''}>Surplus (add)</option></select></label>
+ <label>Adjustment (kcal) <input type="number" name="magnitude" min="0" max="1500" step="1" required value="\${Math.abs(budget.adjustment)}"></label>
+ <p class="muted">\${budget.adjustmentInvalid?'Adjusted target outside the supported 500–20,000 kcal range. Change adjustment.':!budget.estimated&&budget.adjustment?'Adjustment paused until profile and active energy are known.':'Adjustment changes only the estimated target, not recorded energy balance.'} Preferences stay on this device and are not included in diary backups.</p>
+ <button type="submit" class="btn btn-primary">Save calorie preferences</button></form>
+ </section>
+ <h3>Recorded energy balance</h3>
+ <p class="muted">Comparable intake minus measured total expenditure: negative = deficit; positive = surplus. Partial and historical coverage remain separate.</p>
+ <section class="energy-sheet-total">`);
+screens=once(screens,' ${budgetInfo(budget,date)}\n <p class="muted">Estimated calorie budget',' <p class="muted">Estimated calorie budget');
+
 screens=once(screens,"return 'Energy balance unavailable'","return 'Manual balance unavailable'");
 screens=once(screens,'return `Energy balance,','return `Manual balance,');
 
@@ -105,6 +132,12 @@ await fs.writeFile(voiceFile,voice);
 // diary mutation or export of separate Health Connect preview snapshots.
 const appFile=path.join(out,'src/app.js');
 let app=await fs.readFile(appFile,'utf8');
+app="import {adjustmentFromForm,writePreferences} from './native-calories.mjs';\n"+app;
+app=once(app,"app.addEventListener('submit',e=>{if(e.target.id==='energy-profile-form')","app.addEventListener('submit',e=>{if(e.target.id==='native-calorie-form'){e.preventDefault();const form=e.target,values=new FormData(form);try{writePreferences({display:String(values.get('display')),adjustment:adjustmentFromForm(values)});render();}catch(err){form.querySelector('[name=magnitude]').setCustomValidity(err.message||'Could not save preferences');form.reportValidity();}return;}if(e.target.id==='energy-profile-form')");
+app=once(app,"app.addEventListener('input',e=>{const el=e.target;","app.addEventListener('input',e=>{const el=e.target;if(el.form?.id==='native-calorie-form')el.form.elements.magnitude.setCustomValidity('');");
+app=once(app," const y=window.scrollY;"," const nativeCalorieForm=preserve?app.querySelector('#native-calorie-form'):null;const nativeCalorieDraft=nativeCalorieForm?Object.fromEntries(new FormData(nativeCalorieForm)):null;\n const y=window.scrollY;");
+app=once(app," if(disclosures.length)"," if(nativeCalorieDraft){const f=app.querySelector('#native-calorie-form');if(f)for(const [k,v] of Object.entries(nativeCalorieDraft))if(f.elements[k])f.elements[k].value=v;}\n if(disclosures.length)");
+
 app=once(app,"if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false))","if(voice.state().status==='recording')voice.stop();run(()=>flushPending(false))");
 app="import {saveNativeBackup} from '../native-backup.mjs';\nimport {nativeAiFetch} from '../native-ai.mjs';\n"+app;
 app=app.replaceAll('globalThis.fetch','nativeAiFetch');

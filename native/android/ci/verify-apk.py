@@ -13,7 +13,7 @@ apk, inventory_file, badging_file, permissions_file = map(Path, sys.argv[1:5])
 variant = sys.argv[5] if len(sys.argv) == 6 else 'Debug'
 assert variant in ('Debug', 'Release'), "unexpected build variant"
 badging = badging_file.read_text()
-assert re.search(r"package: name='org\.nafiev\.eattrio' versionCode='4' versionName='0\.2\.3-pilot'", badging), "unexpected APK identity"
+assert re.search(r"package: name='org\.nafiev\.eattrio' versionCode='5' versionName='0\.2\.4-pilot'", badging), "unexpected APK identity"
 assert "sdkVersion:'28'" in badging and "targetSdkVersion:'36'" in badging
 if variant == 'Release':
     assert 'application-debuggable' not in badging, 'release cannot be debuggable'
@@ -32,7 +32,7 @@ inventory = json.loads(inventory_file.read_text())
 expected = {'assets/'+f['path']:f for f in inventory['files']}
 with ZipFile(apk) as z:
     profiles = verify_assets(z, expected, variant)
-assert {'assets/native-panel.mjs','assets/native-backup.mjs','assets/native-voice.mjs','assets/native-ai.mjs'} <= set(expected)
+assert {'assets/native-panel.mjs','assets/native-backup.mjs','assets/native-voice.mjs','assets/native-ai.mjs','assets/src/native-calories.mjs'} <= set(expected)
 assert {'assets/src/interaction.css','assets/src/pwa-update.css'} <= set(expected)
 assert 'assets/sw.js' not in expected and 'assets/_headers' not in expected
 tests = failures = errors = skipped = 0

@@ -20,7 +20,7 @@ val stageEatTrioAssets by tasks.registering(Sync::class) {
     val rawPath = sourceAssets.orNull ?: throw GradleException("Supply -PeattrioAssetsDir=<absolute path to native web shell>")
     val src = file(rawPath)
     doFirst {
-        require(src.isDirectory && listOf("index.html","src/app.js","native-panel.mjs","native-panel.css","native-backup.mjs","native-voice.mjs","native-ai.mjs","energy-policy.mjs").all { src.resolve(it).isFile }) { "Missing native web shell" }
+        require(src.isDirectory && listOf("index.html","src/app.js","native-panel.mjs","native-panel.css","native-backup.mjs","native-voice.mjs","native-ai.mjs","src/native-calories.mjs","energy-policy.mjs").all { src.resolve(it).isFile }) { "Missing native web shell" }
         require(src.walkTopDown().none { Files.isSymbolicLink(it.toPath()) }) { "Symbolic links are not supported in native assets" }
     }
     from(src) {
@@ -39,8 +39,8 @@ android {
         applicationId = "org.nafiev.eattrio"
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.3-pilot"
+        versionCode = 5
+        versionName = "0.2.4-pilot"
         buildConfigField("String", "UPDATE_CLIENT_ID", "\"$updateClientId\"")
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
         buildConfigField("long", "UPDATE_OWNER_ID", "${updateOwnerId}L")
