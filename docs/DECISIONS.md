@@ -34,7 +34,7 @@ estimate and the interface distinguishes partial data from a whole-day total.
 | Explicit review and confirmation | Portion and estimates can be wrong; an unfinished draft cannot change totals | Extra review step; recent/favorite repeat reduces friction |
 | Unknown, zero and coverage distinct | A missing intake or expenditure record is not evidence of zero or a complete deficit | More nuanced labels; test comprehension rather than simplifying into false precision |
 | Local-first web PWA | Cross-platform access, no account, no mandatory paid service, offline core | Browser storage may be cleared; export and restore are explicit |
-| Native health access separated | A PWA cannot acquire Android Health Connect/Apple HealthKit entitlements by installation | Independent native candidates need real platform QA and signing |
+| Native health access separated | A PWA cannot acquire Android Health Connect/Apple HealthKit entitlements by installation | Signed Android 0.2.5-pilot is distributed separately; physical source and device acceptance remain open; iOS is planned |
 | Optional AI behind consent and hard budgets | Faster capture is potentially valuable; health-related media should not be sent automatically or incur hidden costs | Live optional route is operator-attested Free, bounded and evaluated with synthetic fixtures; no claim of availability beyond observed tests or universal recognition. Manual remains independent. |
 | Small modules and deterministic build | Reproducible test, repair and handoff without a managed runtime or account | Optional browser QA requires a separate test environment |
 
@@ -54,6 +54,17 @@ rather than memorization. The evidence is the observable behavior and tests,
 not an assertion of full heuristic conformance. Responsive viewport, draft
 recovery and media failure testing are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
 
+## Native Android decisions (28–30 December 2026; pilot, separate from PWA)
+
+| Decision | Rationale and verification boundary |
+|---|---|
+| One calorie tile, Remaining by default, optional Eaten | Keep Calories, Protein and Fiber prominent. Open calorie management on tap; compare intake I against the same goal G for the fill and percentage. |
+| Estimated calorie goal | G = estimated resting energy B + effective active A − planned deficit D + planned surplus S; R = G − I. Missing B/A uses a labelled fixed target with adjustment paused. Manual active override including zero has priority only in Manual mode; Auto uses a valid fresh selected-day Health Connect active observation. Measured comparable total expenditure and actual balance I−total stay separate; no double counting, inferred missing data or medical claim. |
+| Grams and secondary nutrients | Adjust meal/ingredient weights locally from retained references; keep unknown and zero distinct. Fat and carbs are available in meal/daily detail, not additional primary dashboard metrics. |
+| Anonymous public APK update | Check on entry and every 30 minutes while open, show installed version/check status and manual check. Offer an integrity-checked higher same-package/signer release; system installer confirmation is still required. No GitHub login or silent install for this public channel. |
+
+The [published signed 0.2.5-pilot](https://github.com/nafiev/eat-trio/releases/tag/android-v0.2.5-pilot) implements the separate native direction, with automated evidence and a remaining physical acceptance gate. Earlier native candidates and updater design are historical, not the current public pilot. The Phase 1 web release remains separate. iOS HealthKit is planned, not built.
+
 ## What to learn next
 
 1. Observe new users completing the synthetic or their own **locally stored**
@@ -65,6 +76,6 @@ recovery and media failure testing are listed in [ACCEPTANCE.md](ACCEPTANCE.md).
    speech and photo estimate accuracy using consented or synthetic samples,
    correction burden, unknown handling and latency. A photo cannot establish
    exact ingredients or portions without additional evidence.
-4. Before adding native tracking or more metrics, verify actual source
+4. Before accepting native tracking or adding more metrics, verify actual source
    coverage and usefulness. Clinical efficacy and sustained habit change
    would require independent appropriate research.

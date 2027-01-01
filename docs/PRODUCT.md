@@ -8,12 +8,14 @@ Phase 1: installable mobile PWA, local-first manual diary, photo + note, text, i
 
 Optional text/photo estimation and transcription use explicit consent, bounded inputs, a finite quota and pinned Cloudflare-hosted providers, editable review and a manual fallback. The current public release has actual synthetic EN/RU text and EN speech-to-estimate evidence; photo and additional-language accuracy are not accepted yet. Operator Free/no-payment attestation is not an unlimited-free guarantee. No model result is invented; when configuration/capacity is absent, capture remains local and the unavailable analysis is explicit.
 
-Phase 2: native Android Health Connect after accepted PWA and real Android build/test. Phase 3: native iOS HealthKit after Android acceptance and real signing/device access. Native adapters must preserve manual priority, selected-day interval, source/freshness, total vs active/resting, missing/partial coverage, deduplication, consent/revocation and zero vs unknown. Never sum an active energy value into a total. No native integration claimed for the PWA.
+## Native roadmap (status at 1 January 2027)
 
+**Phase 2 — Android:** [0.2.5-pilot](https://github.com/nafiev/eat-trio/releases/tag/android-v0.2.5-pilot) is a published signed GitHub prerelease (versionCode 6), separate from the public PWA and its main-branch web source. It is a pilot, not a Play Store release or completed physical-device acceptance.
 
-### Planned next versions (not current PWA functionality)
+The Android calorie tile defaults to Remaining (optional Eaten); a tap opens the detail sheet. Let I be logged intake, B the local estimated resting energy, A the selected day's effective active energy (explicit manual override, including zero, or a valid fresh Health Connect active measurement in Auto), D a positive planned deficit and S a positive planned surplus. Estimated goal G = B + A − D + S, with remaining R = G − I. The fill compares I against G. Unknown data stays unknown; if B or A is missing the labelled fixed target fallback is used and adjustment is paused. Actual recorded balance I − comparable measured/entered total expenditure is separate; active calories are never added again to a measured total. The goal is an estimate, not measured TDEE or individualized nutrition advice.
 
-1. Android native with permissioned Health Connect data import; the separate compiled candidate is not a published native app and needs durable signing, physical-source and device acceptance.
-2. iOS native with permissioned Apple Health (HealthKit), subsequent to Android acceptance; planned, not built, signed, or physically tested.
+The native pilot includes gram-based meal/ingredient weight adjustment with local recalculation, fat and carbohydrate detail beneath the three primary metrics, compact diary navigation, Favorites/Recent and Settings. Public update metadata is checked anonymously at entry and every 30 minutes while open; a qualifying signed higher version is offered for explicit download/install, with Android's system confirmation. No silent installation. Physical Health Connect source/permissions, camera/gallery, microphone, backup and a real subsequent in-place update remain acceptance work.
 
-Neither is browser-based access to native health data. The current PWA continues to accept manual dated total expenditure, distinguish partial/unknown data, and avoid inventing totals.
+**Phase 3 — iOS:** permissioned Apple Health / HealthKit follows Android acceptance; planned, not built, signed or physically tested.
+
+Neither integration is browser-based access to native health data. The current Phase 1 PWA remains the installable local-first web diary using manual dated expenditure and honest coverage. See [acceptance evidence](ACCEPTANCE.md) and [machine-readable status](STATUS.json).

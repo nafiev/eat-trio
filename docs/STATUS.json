@@ -660,15 +660,14 @@
     {
       "id": "android-health-connect",
       "state": "candidate-compiled",
-      "evidence": "separate public standard runner compiled debug APK, unit tests, lint, permissions and 25/25 asset integrity; no release or physical data test",
+      "evidence": "Historical preflight: separate public standard runner compiled debug APK, unit tests, lint, permissions and 25/25 asset integrity. A later signed public Android pilot is now distributed (see androidPilot); no physical Health Connect data acceptance claimed.",
       "branch": "candidate/android-health-connect-preflight",
       "revision": "f16b9fda3ef3d5242c366645f64fa5331bcc40dd",
       "runUrl": "https://github.com/nafiev/eat-trio/actions/runs/51940590974",
       "blockers": [
-        "Dedicated durable signing and physical Health Connect / SAF QA",
-        "Latest web improvements not integrated into this exact earlier native candidate"
+        "Physical Health Connect source/permission, selected day, Manual/Auto, device QA and next in-place update; see androidPilot"
       ],
-      "roadmapRole": "next native version; existing separate build is a candidate, not production distribution"
+      "roadmapRole": "Historical compiled preflight evidence; current Android distribution and unresolved physical acceptance are recorded in androidPilot."
     },
     {
       "id": "ios-healthkit",
@@ -818,7 +817,7 @@
   "nonClaims": [
     "No clinical outcome, clinical accuracy or dietary prescription",
     "No universal speech recognition accuracy; synthetic EN pass, RU/TH failed, Mandarin partial",
-    "No confirmed physical app install/Health Connect",
+    "No completed physical Android end-to-end or Health Connect source acceptance; publication is not device acceptance",
     "No App Store/Play Store release",
     "No global novelty or adoption metric",
     "No physical camera/microphone acceptance; one final real photo test used a synthetic fixture and note",
@@ -840,13 +839,13 @@
     "liveAnonymousAssetCount": 32
   },
   "roadmap": {
-    "current": "installable mobile-first PWA, manual total expenditure, no native health store access",
+    "current": "installable mobile-first PWA (manual total expenditure, no native health store access); separate published Android 0.2.5-pilot, physical acceptance pending",
     "nextVersions": [
       {
         "platform": "Android",
         "integration": "Health Connect",
-        "state": "candidate-compiled-not-released",
-        "remaining": "new identity signing, permissions and physical health-source acceptance"
+        "state": "public-signed-pilot-physical-acceptance-pending",
+        "remaining": "Physical source/permissions, device capture, backup, calorie management and subsequent signed in-place update"
       },
       {
         "platform": "iOS",
@@ -878,5 +877,49 @@
     "availability": "Optional finite quota; configured does not imply provider or recognition success",
     "workerVersionId": "ddff618d-96db-4a75-b269-bb7a1a20cc38",
     "priorWorkerVersionId": "6902d8d9-3ad5-4761-9856-923ccf9de863"
+  },
+  "androidPilot": {
+    "statusAsOf": "2027-01-01",
+    "state": "published-signed-prerelease-physical-acceptance-pending",
+    "releaseUrl": "https://github.com/nafiev/eat-trio/releases/tag/android-v0.2.5-pilot",
+    "tag": "android-v0.2.5-pilot",
+    "tagRevision": "64ecff02f8abf40e6e7461252679c40c9911bdc5",
+    "publishedAtUtc": "2026-12-29T18:41:45Z",
+    "immutable": true,
+    "prerelease": true,
+    "versionCode": 6,
+    "versionName": "0.2.5-pilot",
+    "asset": {
+      "name": "eattrio-android-0.2.5-pilot.apk",
+      "sizeBytes": 9796784,
+      "sha256": "994cb838862941752356ba2d6b75e2fd207c14e802ef8790f30eab8264613550",
+      "updateManifest": "update.json"
+    },
+    "evidenceScope": "Public release metadata and exact tagged source verified 2027-01-01; automated/synthetic evidence recorded in release and issue #3, no fresh physical device test. Separate from public PWA.",
+    "acceptanceIssue": "https://github.com/nafiev/eat-trio/issues/3",
+    "calorieManagement": {
+      "display": "Remaining by default; optional Eaten, tap for detail; fill compares I with G",
+      "estimatedGoal": "G = B + A - D + S; remaining R = G - I",
+      "actualBalance": "I - comparable measured or manually entered total expenditure; never double-count active energy",
+      "activePriority": "Selected-day explicit manual override including zero, or valid fresh Health Connect active observation in Auto",
+      "missingData": "Unknown distinct from zero; labelled fixed target fallback and paused adjustment if B or A unknown",
+      "nutrition": "Gram-based meal/ingredient local recalculation; fat and carbohydrates in secondary detail"
+    },
+    "updater": {
+      "channel": "anonymous public immutable GitHub prerelease",
+      "check": "entry and every 30 minutes while open; settings manual check",
+      "installation": "Explicit offer, verified strictly higher same-package/signer APK, Android system confirmation; no silent install",
+      "nextInPlaceUpdateAccepted": false
+    },
+    "physicalAcceptance": {
+      "state": "open",
+      "remaining": [
+        "Real Health Connect permission, selected-day active data/source/freshness and Manual/Auto",
+        "Real gallery/camera/microphone/voice workflow, native gestures and insets",
+        "Meal/draft/date/backup preservation and local recalculation",
+        "Next genuine qualifying public APK in-place update"
+      ]
+    },
+    "ios": "planned, not built or signed"
   }
 }
